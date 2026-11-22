@@ -5,9 +5,9 @@ import pandas as pd
 from scipy import sparse
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
+from sklearn.impute import MissingIndicator, SimpleImputer
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, PolynomialFeatures, StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
 from airbnb_ml.features.definitions import get_feature_set
@@ -54,7 +54,10 @@ class ListingFeatures(TransformerMixin, BaseEstimator):
         return self.output_features_.copy()
 
 
-def build_preprocessor(feature_set="location", *, scale_numeric=True) -> Pipeline:
+POLYNOMIAL_COLUMNS = ("latitude", "longitude", "minimum_nights")
+
+
+def build_preprocessor(feature_set="location", *, scale_numeric=True, polynomial=False) -> Pipeline:
     spec = get_feature_set(feature_set)
     numeric = [("impute", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True))]
     if scale_numeric:
@@ -63,10 +66,23 @@ def build_preprocessor(feature_set="location", *, scale_numeric=True) -> Pipelin
         ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__", keep_empty_features=True)),
         ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=True, dtype=np.float64)),
     ])
-    columns = ColumnTransformer([
-        ("numeric", Pipeline(numeric), list(spec.numeric)),
-        ("categorical", categorical, list(spec.categorical)),
-    ], remainder="drop", sparse_threshold=1.0)
+    expanded = [c for c in POLYNOMIAL_COLUMNS if c in spec.numeric] if polynomial else []
+    remaining = [c for c in spec.numeric if c not in expanded]
+    branches = [("numeric", Pipeline(numeric), remaining)]
+    if expanded:
+        # Standardize first for conditioning; do not expand missing flags or OHE.
+        branches.extend([
+            ("polynomial", Pipeline([
+                ("impute", SimpleImputer(strategy="median", keep_empty_features=True)),
+                ("input_scale", StandardScaler()),
+                ("expand", PolynomialFeatures(degree=2, include_bias=False)),
+                ("output_scale", StandardScaler()),
+            ]), expanded),
+            # Fixed flags avoid a zero-width sparse branch when training is complete.
+            ("polynomial_missing", MissingIndicator(features="all", sparse=True, error_on_new=False), expanded),
+        ])
+    branches.append(("categorical", categorical, list(spec.categorical)))
+    columns = ColumnTransformer(branches, remainder="drop", sparse_threshold=1.0)
     return Pipeline([("features", ListingFeatures(feature_set)), ("columns", columns)])
 
 
@@ -76,3 +92,28 @@ def to_dense(matrix, *, max_bytes=128 * 1024 * 1024):
     if required > max_bytes:
         raise MemoryError(f"Dense matrix requires {required} bytes; budget is {max_bytes}")
     return matrix.toarray() if sparse.issparse(matrix) else np.asarray(matrix)
+
+
+class DenseTransformer(TransformerMixin, BaseEstimator):
+    """Preserve explicit zeros for XGBoost, with the same fit/predict budget."""
+
+    def __init__(self, max_bytes=128 * 1024 * 1024):
+        self.max_bytes = max_bytes
+
+    def fit(self, X, y=None):
+        required = int(X.shape[0]) * int(X.shape[1]) * X.dtype.itemsize
+        if required > self.max_bytes:
+            raise MemoryError(f"Dense matrix requires {required} bytes; budget is {self.max_bytes}")
+        self.n_features_in_ = X.shape[1]
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "n_features_in_")
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError("Dense conversion feature count changed")
+        return to_dense(X, max_bytes=self.max_bytes)
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "n_features_in_")
+        return np.asarray(input_features if input_features is not None
+                          else [f"x{i}" for i in range(self.n_features_in_)], dtype=object)

@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "xgboost__log1p",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.02953012500074692,
+  "mae_dollars": 59.308691054582596,
+  "model": "xgboost",
+  "predict_seconds": 0.004442416975507513,
+  "profile": "smoke",
+  "r2": 0.13809714075305612,
+  "repeat_fit_predict_seconds": 0.034598250000271946,
+  "rmse_dollars": 149.82736241655147,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "log1p",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

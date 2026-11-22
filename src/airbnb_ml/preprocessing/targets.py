@@ -7,7 +7,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.utils.validation import check_is_fitted
 
 from airbnb_ml.features.definitions import LINEAR_MODELS
-from airbnb_ml.preprocessing.pipelines import build_preprocessor
+from airbnb_ml.preprocessing.pipelines import DenseTransformer, build_preprocessor
 
 
 class PriceRegressor(RegressorMixin, BaseEstimator):
@@ -60,13 +60,17 @@ class PriceRegressor(RegressorMixin, BaseEstimator):
 
 
 def build_regression_pipeline(estimator, config) -> PriceRegressor:
-    """Compose a supplied estimator; Phase 3 supplies the model-family registry."""
+    """Compose a supplied estimator with the configured feature/target policy."""
     if config.model == "dummy" and (config.target_transform != "raw" or config.outlier_policy != "none"):
         raise ValueError("The median reference must use raw dollars with no target cap")
-    pipeline = Pipeline([
-        ("preprocess", build_preprocessor(config.feature_set, scale_numeric=config.model in LINEAR_MODELS)),
-        ("model", clone(estimator)),
-    ])
+    steps = [("preprocess", build_preprocessor(
+        config.feature_set, scale_numeric=config.model in LINEAR_MODELS,
+        polynomial=config.model == "polynomial_ridge",
+    ))]
+    if config.model == "xgboost":
+        steps.append(("dense", DenseTransformer()))
+    steps.append(("model", clone(estimator)))
+    pipeline = Pipeline(steps)
     return PriceRegressor(
         pipeline, target_transform=config.target_transform,
         cap_quantile=config.outlier_quantile if config.outlier_policy == "train_quantile_cap" else None,

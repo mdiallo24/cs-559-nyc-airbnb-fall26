@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "polynomial_ridge__raw",
+  "convergence_warnings": 0,
+  "features": 164,
+  "fit_seconds": 0.017783124989364296,
+  "mae_dollars": 73.06081959958746,
+  "model": "polynomial_ridge",
+  "predict_seconds": 0.005227875022683293,
+  "profile": "smoke",
+  "r2": 0.10558886390015798,
+  "repeat_fit_predict_seconds": 0.023190125008113682,
+  "rmse_dollars": 152.6267204347593,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "raw",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

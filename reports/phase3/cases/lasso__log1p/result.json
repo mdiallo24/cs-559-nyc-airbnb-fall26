@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "lasso__log1p",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.010670416988432407,
+  "mae_dollars": 80.740234375,
+  "model": "lasso",
+  "predict_seconds": 0.003644542011898011,
+  "profile": "smoke",
+  "r2": -0.05209884310998403,
+  "repeat_fit_predict_seconds": 0.014731792005477473,
+  "rmse_dollars": 165.5351569823358,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "log1p",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

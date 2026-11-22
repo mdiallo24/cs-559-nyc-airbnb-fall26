@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "random_forest__log1p",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.10474612499820068,
+  "mae_dollars": 58.861285935379904,
+  "model": "random_forest",
+  "predict_seconds": 0.005851291003637016,
+  "profile": "smoke",
+  "r2": 0.16758954400638337,
+  "repeat_fit_predict_seconds": 0.08799816598184407,
+  "rmse_dollars": 147.24167079875923,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "log1p",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

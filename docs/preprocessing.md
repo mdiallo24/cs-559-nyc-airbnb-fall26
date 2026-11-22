@@ -100,11 +100,12 @@ from the configured family. Nested search parameters use
 `fitted.estimator_.regressor_`. Tests verify estimator cloning, dollar-scale CV
 scores, training-only caps, and save/reload predictions on synthetic fixtures.
 
-Phase 3 still needs the nine-family model registry, polynomial expansion, search
-spaces, and shared model smoke workflow. Continue using the Phase 1 prepared
-configuration and `development_cv()` for identical row/fold membership. Phase 2
-does not save globally fitted preprocessing for later CV. The test partition
-remains `previously_evaluated` and is reserved for the later frozen comparison.
+Phase 3 now supplies the [nine-family registry and smoke workflow](models.md),
+including restricted polynomial expansion and the bounded XGBoost dense adapter.
+Search spaces and full searches remain Phase 4 work. Continue using the Phase 1
+prepared configuration and `development_cv()` for identical row/fold membership.
+Phase 2 does not save globally fitted preprocessing for later CV. The test
+partition remains `previously_evaluated` for the later frozen comparison.
 
 Verification: [`reports/phase2/verification.json`](../reports/phase2/verification.json),
 [`result.json`](../reports/phase2/result.json), and

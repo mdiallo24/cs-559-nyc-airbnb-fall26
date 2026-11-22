@@ -1,0 +1,19 @@
+{
+  "cv_folds": 5,
+  "data_path": "data/raw/nyc-airbnb.csv",
+  "feature_set": "location",
+  "model": "lasso",
+  "n_jobs": 1,
+  "outlier_policy": "none",
+  "outlier_quantile": null,
+  "output_dir": "artifacts/runs",
+  "prediction_floor": 0.0,
+  "primary_metric": "mae_dollars",
+  "schema_version": 1,
+  "search_iterations": 20,
+  "seed": 42,
+  "split_manifest_path": "artifacts/runs/phase1-20261122/data/splits/manifest.json",
+  "target_transform": "raw",
+  "test_set_status": "previously_evaluated",
+  "test_size": 0.2
+}

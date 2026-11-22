@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "ridge__raw",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.012845125020248815,
+  "mae_dollars": 71.28613422909248,
+  "model": "ridge",
+  "predict_seconds": 0.0036770829756278545,
+  "profile": "smoke",
+  "r2": 0.10250632887527289,
+  "repeat_fit_predict_seconds": 0.017626707995077595,
+  "rmse_dollars": 152.88950369045375,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "raw",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

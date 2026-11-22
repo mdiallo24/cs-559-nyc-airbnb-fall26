@@ -1,0 +1,17 @@
+{
+  "profile": "smoke",
+  "purpose": "compatibility verification; not model selection or final accuracy",
+  "reload_tolerance": {
+    "atol": 1e-10,
+    "rtol": 1e-10
+  },
+  "repeat_tolerance": {
+    "atol": 1e-08,
+    "rtol": 1e-08
+  },
+  "requested_training_rows": 2048,
+  "requested_validation_rows": 512,
+  "sampling": "fixed seeded subsamples of saved training/validation fold IDs; no target stratification",
+  "seed": 42,
+  "validation_fold": 0
+}

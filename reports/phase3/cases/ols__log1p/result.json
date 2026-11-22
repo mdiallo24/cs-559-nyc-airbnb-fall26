@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "ols__log1p",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.01640445800148882,
+  "mae_dollars": 60.87361319002339,
+  "model": "ols",
+  "predict_seconds": 0.0038579590036533773,
+  "profile": "smoke",
+  "r2": 0.14867626136034218,
+  "repeat_fit_predict_seconds": 0.019491084007313475,
+  "rmse_dollars": 148.90502206321418,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "log1p",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}
