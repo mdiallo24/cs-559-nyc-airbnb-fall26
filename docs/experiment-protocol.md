@@ -24,9 +24,10 @@ not deserialized, and old metric values were not used to choose new settings.
 
 The raw dataset and saved development/test/membership files match all four
 SHA-256 values in `data/splits/manifest.json`. This establishes byte consistency,
-not correctness of the old cleaning or fold construction. Phase 1 must still
-audit eligibility, ID uniqueness, disjoint membership, fold assignments, and
-the relationship between the raw rows and saved partitions.
+not correctness of the old cleaning or fold construction. The subsequently
+completed [Phase 1 audit](data-preparation.md) independently verifies eligibility,
+ID uniqueness, disjoint membership, folds, and the relationship between raw rows
+and saved partitions; legacy model results remain unverified.
 
 ## Test exposure and split decision
 
@@ -51,8 +52,8 @@ generalization claim would require genuinely new external observations, outside
 the current core scope. Do not silently reshuffle existing rows to claim one.
 
 The old manifest reports 39,107 development rows, 9,777 test rows, and 2,144
-hosts shared across partitions. These are recorded metadata awaiting Phase 1
-validation. A random listing split does not demonstrate unseen-host or future-year
+hosts shared across partitions. Phase 1 independently verified these metadata.
+A random listing split does not demonstrate unseen-host or future-year
 generalization. Identifier columns remain membership/audit fields, never inputs.
 
 ## Configuration contract
@@ -155,5 +156,6 @@ backend during these checks.
 
 The version-controlled evidence is in [`reports/phase0/`](../reports/phase0/).
 The full inventory and source/config snapshots remain under the recorded local
-run directory, outside Git. Phase 1 may begin with this protocol and must finish
-the substantive data and split audit before modeling.
+run directory, outside Git. Phase 1 has completed the substantive data/split
+audit and saved raw-feature snapshots and exact reconstruction instructions in
+the [data preparation contract](data-preparation.md).

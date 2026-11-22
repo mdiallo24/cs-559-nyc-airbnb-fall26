@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "source_sha256": "e420db40ff10fcb40efc1b5b1648ee0b18a48f4e4537155cecc59fe95d18783a",
+  "seed": 42,
+  "test_size": 0.2,
+  "folds": 5,
+  "eligible_rows": 48884,
+  "development_rows": 39107,
+  "test_rows": 9777,
+  "membership_sha256": "80e2abf97726822f162b499e8ecfea39a43818f449cbafc55913183c2d4ed48c",
+  "shared_hosts_across_partitions": 2144,
+  "test_set_status": "previously_evaluated",
+  "partition_algorithm": "train_test_split on ascending eligible IDs, shuffle=True",
+  "cv_algorithm": "KFold on ascending development IDs, shuffle=True, zero-based validation labels"
+}

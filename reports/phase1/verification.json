@@ -1,0 +1,39 @@
+{
+  "existing_data_run": "artifacts/runs/phase1-20261122",
+  "legacy_files_preserved_and_rehashed": 1204,
+  "matching_data_csv_sha256": {
+    "data/processed/excluded_prices.csv": "26eaf17de30928f4374e698a32d3d41d2f3c02fa0299b03205974f40918ac152",
+    "data/processed/listings.csv": "028c13b5b3b65635fef5a52f7708dc8330db8c7e98b6d5c7720a5552e60c71d7",
+    "data/splits/development.csv": "ad385cc41fea1c790808ebe520758a63c559d31859f81e8866e3937faac4bd5c",
+    "data/splits/membership.csv": "80e2abf97726822f162b499e8ecfea39a43818f449cbafc55913183c2d4ed48c",
+    "data/splits/test.csv": "070debf827361a4f3e737f9ae85c397b57fc0c95cdaf9c54ca713c46d98319a9"
+  },
+  "membership_matches_frozen_reference": true,
+  "models_trained": false,
+  "prepared_config": "artifacts/runs/phase1-20261122/prepared_config.json",
+  "prepared_config_sha256": "bf719f713f9640010e0f31d5c4bd6ebe2111af65d77033e9f50689e20edc93dc",
+  "raw_only_rebuild_run": "artifacts/runs/phase1-rebuild-20261122",
+  "rebuild_completion_sha256": "588c5bf06b85ed6e3ff7e9fafa66bdf3dbedee9757ba189dbe0d05a5412e5c8b",
+  "recorded_run_metadata_sha256": {
+    "audit.json": "c33b2aaf4fac2cd5b430e1a6c13f0d882c5fa0338127e5bccf52b2c8cdd8c9b7",
+    "config.json": "64e19e191e26e7b87fdb732b5278b6805621e7e1bec4206aad73764900c8c5c3",
+    "data/splits/manifest.json": "e37fee20b4664c9b05a26374220e1f00118094593696fa7e963f13b3bdf85e0f",
+    "manifest.json": "464e93d9489e0e4964145130fc20bfddc7f6fc443bc69a4bc2f18f705f3827ac",
+    "result.json": "0b57b54047ef7df64e321ab48f5230714c5862865428b27c2af75b93506a08f2",
+    "snapshot_validation.json": "bd4bc83c725da71d22be3a1abb7b2e29f9277c96e52fe4e7fef221a9da521b7b",
+    "source.json": "3a674757b9e94a4224674e28cf0a335c13d57176808428976e846bdf1a2d5d6c",
+    "source_metadata.json": "e18d09226e739ad1605927a31e56e26e0d59338e4b1e4ea808b6078f7cc97b72",
+    "split_audit.json": "5544c8f8dc7b4493264d508457ca3966c3e715f72633f8f63f2d9bc538a45465"
+  },
+  "source_git_commit": "ac6cd40840f98af703efdb7ec28301a248b685db",
+  "source_includes_uncommitted_changes": true,
+  "test_metrics_read": false,
+  "test_set_status": "previously_evaluated",
+  "unit_tests": {
+    "command": "python -m pytest -q",
+    "failed": 0,
+    "passed": 47
+  },
+  "verified_at_utc": "2026-11-22T20:11:10.741095+00:00",
+  "working_source_sha256": "b82e7bd31d3daab96c7433ba9675c5c294d089c3fe54d6bb3ff69380cbfc17c4"
+}

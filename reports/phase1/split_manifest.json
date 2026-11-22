@@ -1,0 +1,23 @@
+{
+  "cv_algorithm": "KFold on ascending development IDs, shuffle=True, zero-based validation labels",
+  "development_rows": 39107,
+  "development_sha256": "ad385cc41fea1c790808ebe520758a63c559d31859f81e8866e3937faac4bd5c",
+  "eligible_sha256": "028c13b5b3b65635fef5a52f7708dc8330db8c7e98b6d5c7720a5552e60c71d7",
+  "exclusion_log_sha256": "26eaf17de30928f4374e698a32d3d41d2f3c02fa0299b03205974f40918ac152",
+  "feature_policy": "raw_missing_preserved",
+  "folds": 5,
+  "membership_action": "reused exactly; no repartitioning",
+  "membership_sha256": "80e2abf97726822f162b499e8ecfea39a43818f449cbafc55913183c2d4ed48c",
+  "parent_split_manifest_sha256": "1e586014e2b1944596a781b0ccc11eaddda597fd118841eab9d6b4487ced123d",
+  "partition_algorithm": "train_test_split on ascending eligible IDs, shuffle=True",
+  "schema_version": 2,
+  "seed": 42,
+  "shared_hosts_across_partitions": 2144,
+  "source_metadata_sha256": "e18d09226e739ad1605927a31e56e26e0d59338e4b1e4ea808b6078f7cc97b72",
+  "source_name": "nyc-airbnb.csv",
+  "source_sha256": "e420db40ff10fcb40efc1b5b1648ee0b18a48f4e4537155cecc59fe95d18783a",
+  "test_rows": 9777,
+  "test_set_status": "previously_evaluated",
+  "test_sha256": "070debf827361a4f3e737f9ae85c397b57fc0c95cdaf9c54ca713c46d98319a9",
+  "test_size": 0.2
+}

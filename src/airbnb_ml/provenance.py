@@ -51,7 +51,10 @@ def source_snapshot(root: Path) -> dict:
     }
 
 
-def initialize_run(root: Path, config: ExperimentConfig, run_id: str | None = None) -> Path:
+def initialize_run(
+    root: Path, config: ExperimentConfig, run_id: str | None = None,
+    *, stage: str = "phase0_preflight",
+) -> Path:
     """Reserve a fresh directory and record inputs before any computation."""
     config.validate(root)
     run_id = run_id or datetime.now(timezone.utc).strftime("run-%Y%m%dT%H%M%S%fZ")
@@ -77,7 +80,7 @@ def initialize_run(root: Path, config: ExperimentConfig, run_id: str | None = No
         "schema_version": 1,
         "run_id": run_id,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "stage": "phase0_preflight",
+        "stage": stage,
         "data_sha256": data_hash,
         "split_manifest_sha256": sha256(split_path),
         "config_sha256": sha256(directory / "config.json"),

@@ -1,0 +1,45 @@
+{
+  "cv_folds": 5,
+  "detailed_eda_performed": false,
+  "development_rows": 39107,
+  "eligible_coverage_complete": true,
+  "eligible_rows": 48884,
+  "input_hashes": {
+    "development": "ac68c35de6797f111cc3b110d6111234c158f838aa8dea9d35bbf0c2e5431746",
+    "membership": "80e2abf97726822f162b499e8ecfea39a43818f449cbafc55913183c2d4ed48c",
+    "test": "f90d09db32a665a5c909535253610348bd43dc4965f4f081972f5021243a0cc9"
+  },
+  "membership_hosts_match_raw": true,
+  "membership_ids_unique": true,
+  "partition_checks": {
+    "development": {
+      "has_reviews_verified": true,
+      "legacy_no_review_zero_fills_verified": 8012,
+      "raw_columns_match": true
+    },
+    "test": {
+      "has_reviews_verified": true,
+      "legacy_no_review_zero_fills_verified": 2039,
+      "raw_columns_match": true
+    }
+  },
+  "partition_membership_order_matches": true,
+  "partitions_disjoint": true,
+  "schema_version": 1,
+  "seed": 42,
+  "seeded_cv_reproduced": true,
+  "seeded_partition_reproduced": true,
+  "shared_hosts_across_partitions": 2144,
+  "test_data_access": "fixed eligibility, raw-value and membership integrity checks only",
+  "test_metrics_read": false,
+  "test_rows": 9777,
+  "test_set_status": "previously_evaluated",
+  "test_size": 0.2,
+  "validation_fold_counts": {
+    "0": 7822,
+    "1": 7822,
+    "2": 7821,
+    "3": 7821,
+    "4": 7821
+  }
+}
