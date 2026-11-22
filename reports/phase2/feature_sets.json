@@ -1,0 +1,70 @@
+{
+  "basic": {
+    "categorical": [
+      "neighbourhood_group",
+      "room_type"
+    ],
+    "numeric": [
+      "minimum_nights",
+      "calculated_host_listings_count"
+    ]
+  },
+  "full": {
+    "categorical": [
+      "neighbourhood_group",
+      "room_type",
+      "neighbourhood"
+    ],
+    "numeric": [
+      "minimum_nights",
+      "calculated_host_listings_count",
+      "latitude",
+      "longitude",
+      "number_of_reviews",
+      "reviews_per_month",
+      "availability_365"
+    ]
+  },
+  "location": {
+    "categorical": [
+      "neighbourhood_group",
+      "room_type",
+      "neighbourhood"
+    ],
+    "numeric": [
+      "minimum_nights",
+      "calculated_host_listings_count",
+      "latitude",
+      "longitude"
+    ]
+  },
+  "location_availability": {
+    "categorical": [
+      "neighbourhood_group",
+      "room_type",
+      "neighbourhood"
+    ],
+    "numeric": [
+      "minimum_nights",
+      "calculated_host_listings_count",
+      "latitude",
+      "longitude",
+      "availability_365"
+    ]
+  },
+  "location_reviews": {
+    "categorical": [
+      "neighbourhood_group",
+      "room_type",
+      "neighbourhood"
+    ],
+    "numeric": [
+      "minimum_nights",
+      "calculated_host_listings_count",
+      "latitude",
+      "longitude",
+      "number_of_reviews",
+      "reviews_per_month"
+    ]
+  }
+}

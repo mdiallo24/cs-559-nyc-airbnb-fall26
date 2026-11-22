@@ -1,0 +1,112 @@
+[
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "basic",
+    "features_max": 10,
+    "features_min": 10,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 2502880,
+    "max_train_storage_bytes": 1626876,
+    "scale_numeric": false,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "basic",
+    "features_max": 10,
+    "features_min": 10,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 2502880,
+    "max_train_storage_bytes": 1626876,
+    "scale_numeric": true,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "full",
+    "features_max": 232,
+    "features_min": 229,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 58066816,
+    "max_train_storage_bytes": 3593388,
+    "scale_numeric": false,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "full",
+    "features_max": 232,
+    "features_min": 229,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 58066816,
+    "max_train_storage_bytes": 3879468,
+    "scale_numeric": true,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "location",
+    "features_max": 229,
+    "features_min": 226,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 57315952,
+    "max_train_storage_bytes": 2753172,
+    "scale_numeric": false,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "location",
+    "features_max": 229,
+    "features_min": 226,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 57315952,
+    "max_train_storage_bytes": 2753172,
+    "scale_numeric": true,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "location_availability",
+    "features_max": 230,
+    "features_min": 227,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 57566240,
+    "max_train_storage_bytes": 2995812,
+    "scale_numeric": false,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "location_availability",
+    "features_max": 230,
+    "features_min": 227,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 57566240,
+    "max_train_storage_bytes": 3128604,
+    "scale_numeric": true,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "location_reviews",
+    "features_max": 231,
+    "features_min": 228,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 57816528,
+    "max_train_storage_bytes": 3351428,
+    "scale_numeric": false,
+    "validation_rows_total": 39107
+  },
+  {
+    "all_outputs_sparse": true,
+    "feature_set": "location_reviews",
+    "features_max": 231,
+    "features_min": 228,
+    "folds_verified": 5,
+    "max_train_dense_bytes": 57816528,
+    "max_train_storage_bytes": 3504036,
+    "scale_numeric": true,
+    "validation_rows_total": 39107
+  }
+]

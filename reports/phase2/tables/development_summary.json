@@ -1,0 +1,19 @@
+{
+  "partition": "development",
+  "price_dollars": {
+    "25%": 69.0,
+    "50%": 106.0,
+    "75%": 175.0,
+    "99%": 798.7600000000093,
+    "count": 39107.0,
+    "max": 10000.0,
+    "mean": 153.17907280026594,
+    "min": 10.0,
+    "std": 249.18373072162817
+  },
+  "prices_above_1000": 193,
+  "prices_above_500": 841,
+  "rows": 39107,
+  "target_outliers_removed": 0,
+  "test_features_or_targets_read": false
+}
