@@ -1,0 +1,143 @@
+{
+  "baseline_files_sha256": {
+    "src/airbnb_ml/__init__.py": "3c412ce88f79faffeec98c2ebcd9e24218c3ac1444bf644f690c87d2799f7c0c",
+    "src/airbnb_ml/evaluation/__init__.py": "8db2853c63cd82aed1d2cefa58c0e3d7d535b6a2396bd851fdf9fe425d8b7d50",
+    "src/airbnb_ml/features/__init__.py": "f4b969c3e4fa522f7bd1b257f90f19d2585067f419071c580cef0bb064a696f6",
+    "src/airbnb_ml/models/__init__.py": "3fa5ff38394a454a6bbcb586b8ca3f254b8374c145ddd1f3bb110e01f7c0fb2f",
+    "src/airbnb_ml/models/ensembles/__init__.py": "c252353768b397de9fe9d8f4ed10b2b710ee4439fcec68f84940c8507b3459cd",
+    "src/airbnb_ml/models/linear/__init__.py": "3cc8d0fa5bfea05d84adf81d1105e97d29dc465093a765b8c89d1b1b7879b39a",
+    "src/airbnb_ml/preprocessing/__init__.py": "7dfaa1046acc5ad511327985db85a3f7628c90e13956cd0be3cc02445ab87806",
+    "src/airbnb_ml/training/__init__.py": "e86d3f81d9700674011bcc199539b636d8245d925c5d17cb3034368aee8edd4e",
+    "src/airbnb_ml/visualization/__init__.py": "b6889e544e72bb2051c452b0e50d68ffb76760dc28a1ecb6e1bc0488a261fcd0"
+  },
+  "baseline_git_commit": "e2e5ff7d5fd4fd50dbb9486996359c80c37f7294",
+  "inventory_scope": "data, artifacts except artifacts/runs, figures; hashes only",
+  "legacy_file_counts": {
+    "artifacts": 1053,
+    "data": 8,
+    "figures": 143
+  },
+  "legacy_result_reuse": "Excluded from new model selection until source is recovered and reproduced.",
+  "legacy_runs": [
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/ablation-ridge-initial/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "c68a5a09702dcbc3218f88671c9dd31d05d1b7a58e73d1fdba3610c26dfc0708",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "ablation-ridge-initial",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/ablation-ridge-validated/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "8debf6f89cf845e9a5580b62cf4e5bc12112be81e8bd4b1834ebee7117c6084c",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "ablation-ridge-validated",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/ablations-20261117/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "df0e9b8b4436763ed79283e439724d34adcd2603c5ad969d29cf8e1cfa6c6931",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "ablations-20261117",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/development-initial/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "c68a5a09702dcbc3218f88671c9dd31d05d1b7a58e73d1fdba3610c26dfc0708",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "development-initial",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/main-linear-20261117/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "df0e9b8b4436763ed79283e439724d34adcd2603c5ad969d29cf8e1cfa6c6931",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "main-linear-20261117",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/main-tree-20261117/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "df0e9b8b4436763ed79283e439724d34adcd2603c5ad969d29cf8e1cfa6c6931",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "main-tree-20261117",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/smoke-all/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "d30750cd635e7fe599c905b3563046f61105611c8196d0b0356ba7818e242bc0",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "smoke-all",
+      "seed": 42,
+      "split_manifest_matches": true
+    },
+    {
+      "comparison_hash_matches": true,
+      "has_recorded_environment": true,
+      "path": "artifacts/metrics/verification-current/run.json",
+      "recorded_git_commit": null,
+      "recorded_source_code_sha256": "8debf6f89cf845e9a5580b62cf4e5bc12112be81e8bd4b1834ebee7117c6084c",
+      "recorded_status": "complete",
+      "reuse_status": "unverified_source_unavailable",
+      "run_id": "verification-current",
+      "seed": 42,
+      "split_manifest_matches": true
+    }
+  ],
+  "legacy_total_bytes": 729666044,
+  "schema_version": 1,
+  "split_checks": {
+    "development_sha256": true,
+    "membership_sha256": true,
+    "source_sha256": true,
+    "test_sha256": true
+  },
+  "split_metadata": {
+    "development_rows": 39107,
+    "folds": 5,
+    "seed": 42,
+    "shared_hosts_across_partitions": 2144,
+    "test_rows": 9777,
+    "test_size": 0.2
+  },
+  "test_exposure": {
+    "completed_final_evaluation_matches_split": true,
+    "final_manifest": "artifacts/final_evaluation.json",
+    "limitation": "Human inspection history is unknown; do not claim an untouched test set.",
+    "metric_values_read": false,
+    "selection_hash_matches": true,
+    "status": "previously_evaluated"
+  }
+}

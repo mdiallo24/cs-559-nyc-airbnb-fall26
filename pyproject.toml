@@ -9,18 +9,19 @@ description = "CS 559 machine learning project using NYC Airbnb data"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "numpy",
-    "pandas",
-    "scipy",
-    "scikit-learn",
-    "matplotlib",
-    "seaborn",
-    "joblib",
-    "python-dotenv",
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<4",
+    "scipy>=1.12,<2",
+    "scikit-learn>=1.5,<2",
+    "matplotlib>=3.8,<4",
+    "seaborn>=0.13,<0.14",
+    "joblib>=1.4,<2",
+    "python-dotenv>=1,<2",
+    "xgboost>=2.1,<4",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest>=8,<10"]
 notebooks = ["jupyterlab", "ipykernel"]
 
 [tool.setuptools.packages.find]
