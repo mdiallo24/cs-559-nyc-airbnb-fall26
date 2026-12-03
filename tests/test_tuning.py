@@ -1,0 +1,111 @@
+"""Search spaces, fold-exact CV, determinism, convergence handling, selection, CLIs."""
+
+from dataclasses import replace
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from airbnb_ml.config import MODELS
+from airbnb_ml.models.registry import build_model
+from airbnb_ml.preprocessing.splits import development_cv
+import airbnb_ml.training.search as search_module
+from airbnb_ml.training.search import (
+    PARAM_PREFIX, SEARCH_SPACES, case_id, cv_scores, sample_candidates, tune_case,
+)
+
+from test_data_preparation import raw_frame, saved_repository  # noqa: F401
+
+
+@pytest.fixture
+def development():
+    rng = np.random.default_rng(3)
+    n = 250
+    boroughs = rng.choice(["Manhattan", "Brooklyn", "Queens"], n)
+    rooms = rng.choice(["Entire home/apt", "Private room"], n)
+    lat, lon = rng.uniform(40.6, 40.85, n), rng.uniform(-74.02, -73.85, n)
+    price = np.exp(4.2 + 0.6 * (rooms == "Entire home/apt") + 0.4 * (boroughs == "Manhattan")
+                   - 2 * np.hypot(lat - 40.758, lon + 73.985) + rng.normal(0, .3, n))
+    return pd.DataFrame({
+        "id": np.arange(1, n + 1), "name": "x", "host_id": rng.integers(1, 80, n), "host_name": "h",
+        "neighbourhood_group": boroughs, "neighbourhood": rng.choice(["A", "B", "C", "D"], n),
+        "latitude": lat, "longitude": lon, "room_type": rooms, "price": np.round(price) + 1,
+        "minimum_nights": rng.integers(1, 30, n), "number_of_reviews": rng.integers(0, 50, n),
+        "last_review": None, "reviews_per_month": rng.uniform(0, 3, n),
+        "calculated_host_listings_count": rng.integers(1, 5, n), "availability_365": rng.integers(0, 365, n),
+        "fold": np.arange(n) % 5,
+    })
+
+
+@pytest.fixture
+def config(saved_repository):
+    return saved_repository[1]
+
+
+def test_every_family_has_a_space_with_valid_parameter_names(config):
+    assert set(SEARCH_SPACES) == set(MODELS)
+    for family in MODELS:
+        valid = build_model(replace(config, model=family), profile="smoke").get_params(deep=True)
+        assert all(PARAM_PREFIX + name in valid for name in SEARCH_SPACES[family]), family
+
+
+def test_candidates_are_seeded_and_untunable_families_get_one():
+    assert sample_candidates("dummy", 20, 42) == [{}] and sample_candidates("ols", 20, 42) == [{}]
+    first, second = sample_candidates("xgboost", 20, 42), sample_candidates("xgboost", 20, 42)
+    assert len(first) == 20 and first == second and first != sample_candidates("xgboost", 20, 43)
+    alphas = [c["alpha"] for c in sample_candidates("lasso", 2000, 0)]
+    assert min(alphas) < 1e-3 and max(alphas) > 1
+
+
+def test_cv_scores_use_saved_folds_and_dollar_targets(config, development):
+    model = build_model(replace(config, model="dummy"), profile="smoke")
+    scores = cv_scores(model, development, development_cv(development, 5))
+    for fold in range(5):
+        train, valid = development[development.fold != fold], development[development.fold == fold]
+        assert scores["fold_mae"][fold] == pytest.approx(np.mean(np.abs(valid.price - np.median(train.price))), rel=1e-12)
+    assert scores["mean_mae"] == pytest.approx(np.mean(scores["fold_mae"]))
+    assert scores["std_mae"] == pytest.approx(np.std(scores["fold_mae"], ddof=1))
+
+
+@pytest.mark.parametrize("family", sorted(MODELS))
+def test_tune_case_is_deterministic_and_picks_the_best_candidate(config, development, family):
+    target = "raw" if family == "dummy" else "log1p"
+    case = replace(config, model=family, target_transform=target, feature_set="geo")
+    first = tune_case(case, development, profile="smoke", n_iter=3)
+    second = tune_case(case, development, profile="smoke", n_iter=3)
+    assert first["params"] == second["params"]
+    assert first["fold_mae"] == pytest.approx(second["fold_mae"], rel=1e-9)
+    assert first["mean_mae"] == min(c["mean_mae"] for c in first["candidates"])
+    assert len(first["fold_mae"]) == 5 and np.isfinite(first["fold_mae"]).all()
+    assert first["case_id"] == case_id(case) == f"{family}__{target}__geo__none"
+
+
+def test_parallel_workers_give_identical_results(config, development):
+    case = replace(config, model="ridge", target_transform="log1p")
+    serial = tune_case(case, development, profile="smoke", n_iter=4, workers=1)
+    parallel = tune_case(case, development, profile="smoke", n_iter=4, workers=2)
+    assert serial["params"] == parallel["params"] and serial["fold_mae"] == parallel["fold_mae"]
+
+
+def test_unconverged_candidates_are_never_chosen(config, development, monkeypatch):
+    real = search_module.evaluate_params
+    calls = []
+
+    def fake(config, params, development, profile):
+        scores = real(config, params, development, profile)
+        calls.append(params)
+        if len(calls) == 1:                     # make the first candidate look best but unconverged
+            scores.update(mean_mae=0.0, convergence_warnings=2)
+        return scores
+
+    monkeypatch.setattr(search_module, "evaluate_params", fake)
+    case = replace(config, model="lasso", target_transform="log1p")
+    result = tune_case(case, development, profile="smoke", n_iter=3)
+    assert result["mean_mae"] > 0 and result["convergence_warnings"] == 0
+    assert sum(c["convergence_warnings"] > 0 for c in result["candidates"]) == 1
+
+    monkeypatch.setattr(search_module, "evaluate_params",
+                        lambda *a: {**real(*a), "convergence_warnings": 1})
+    with pytest.raises(ValueError, match="No converged candidate"):
+        tune_case(case, development, profile="smoke", n_iter=2)
