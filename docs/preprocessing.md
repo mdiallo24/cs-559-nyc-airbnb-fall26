@@ -36,8 +36,8 @@ model ranking, or accuracy result in this phase.
 
 ## Shared feature and preprocessing contract
 
-`features/definitions.py` defines the five sets from the roadmap: `basic`,
-`location`, `location_reviews`, `location_availability`, and `full`. Every set
+`features/definitions.py` defines six sets: the five from the roadmap (`basic`,
+`location`, `location_reviews`, `location_availability`, and `full`) and `geo`. Every set
 omits IDs, free text, the price target, fold/partition labels, and `last_review`.
 `ListingFeatures` selects these columns explicitly even if a caller supplies a
 complete listing frame. New missing required columns fail instead of silently

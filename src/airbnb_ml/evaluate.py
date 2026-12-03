@@ -1,6 +1,7 @@
 """Phase 5: evaluate frozen models on the held-out partition (or rehearse on a development fold)."""
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -8,7 +9,9 @@ import sys
 import time
 
 import joblib
+from joblib import parallel_config
 import pandas as pd
+from threadpoolctl import threadpool_limits
 
 from airbnb_ml.config import ExperimentConfig, project_path
 from airbnb_ml.evaluation.errors import add_price_band, grouped_errors
@@ -43,6 +46,22 @@ def validate_families(selection):
         if not isinstance(entry["params"], dict):
             raise ValueError(f"Selection entry for {family} has params that are not an object")
     return families
+
+
+def validate_models(config, families, *, profile):
+    """Build every frozen model and apply its parameters, so a bad name or value fails before the test set is read."""
+    for family in [f for f in MODEL_ORDER if f in families]:
+        frozen = families[family]
+        if frozen["target_transform"] not in ("raw", "log1p"):
+            raise ValueError(f"Selection entry for {family} has unknown target_transform {frozen['target_transform']!r}")
+        case = replace(config, model=family, target_transform=frozen["target_transform"],
+                       feature_set=frozen["feature_set"], outlier_policy=frozen["outlier_policy"],
+                       outlier_quantile=frozen["outlier_quantile"])
+        try:
+            build_model(case, profile=profile).set_params(
+                **{PARAM_PREFIX + name: value for name, value in frozen["params"].items()})
+        except (ValueError, TypeError, KeyError) as exc:
+            raise ValueError(f"Selection entry for {family} cannot be built: {exc}") from exc
 
 
 def evaluate_models(directory, config, families, train, heldout, *, profile, repeats):
@@ -123,12 +142,18 @@ def main(argv=None):
             done = final_evaluation_done(root, config.output_dir)
             if done:
                 raise ValueError(f"The held-out partition was already evaluated ({done}); it is evaluated once")
+        profile = "smoke" if args.quick else "standard"
+        validate_models(config, selection["families"], profile=profile)
         development, inputs = load_development(root, config)
         directory = initialize_run(root, config, args.run_id, stage=stage)
     except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.exit(2, f"Evaluation could not start: {exc}\n")
     print(f"Run directory: {directory.relative_to(root)}", flush=True)
+    stack = ExitStack()
     try:
+        # Single-threaded numerical libraries (same pin as tune.py) so scores do not depend on the machine's load.
+        stack.enter_context(threadpool_limits(limits=1))
+        stack.enter_context(parallel_config(backend="loky", inner_max_num_threads=1))
         if args.rehearsal:
             train = development[development.fold.ne(0)].reset_index(drop=True)
             heldout = development[development.fold.eq(0)].reset_index(drop=True)
@@ -139,7 +164,7 @@ def main(argv=None):
             inputs = {**inputs, **test_inputs}
             label = "test partition"
         metrics = evaluate_models(directory, config, selection["families"], train, heldout,
-                                  profile="smoke" if args.quick else "standard", repeats=2 if args.quick else 5)
+                                  profile=profile, repeats=2 if args.quick else 5)
         if inputs != {name: sha256(root / name) for name in inputs}:
             raise ValueError("Inputs changed during evaluation")
         outputs = {p.relative_to(directory).as_posix(): sha256(p) for p in sorted(directory.rglob("*")) if p.is_file()}
@@ -154,6 +179,8 @@ def main(argv=None):
         write_json(directory / "failure.json", {"error": f"{type(exc).__name__}: {exc}"})
         print(f"Phase 5 failed: {exc}", file=sys.stderr)
         return 1
+    finally:
+        stack.close()
     print(f"{stage} passed on the {label}. CV-selected model: {metrics.model.iloc[0]}, "
           f"held-out MAE ${metrics.mae.iloc[0]:.2f}")
     return 0

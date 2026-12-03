@@ -93,6 +93,7 @@ def main(argv=None):
         outputs = {p.relative_to(directory).as_posix(): sha256(p) for p in sorted(directory.rglob("*")) if p.is_file()}
         write_json(directory / "result.json", {
             "status": "passed", "stage": "phase4_selection", "freezable": not args.rehearsal,
+            "data_sha256": data_hash, "split_manifest_sha256": split_hash,
             "families": [f for f in MODEL_ORDER if f in families], "source_runs": list(args.runs),
             "selected_ranking": [r["model"] for r in selection["ranking"]],
             "test_features_read": False, "test_targets_read": False, "test_metrics_read": False,

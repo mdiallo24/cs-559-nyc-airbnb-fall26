@@ -14,10 +14,11 @@ Use the prepared configuration from your own passed Phase 1 run.
 python -m airbnb_ml.tune --config artifacts/runs/phase1-local/prepared_config.json --run-id phase4-quick --profile quick --workers 4
 python -m airbnb_ml.select --config artifacts/runs/phase1-local/prepared_config.json --runs phase4-quick --run-id phase4-quick-selection --rehearsal
 
-# Standard profile, in batches of families (any split works; each family exactly once overall)
-python -m airbnb_ml.tune --config artifacts/runs/phase1-local/prepared_config.json --run-id phase4-a --families dummy ols ridge lasso polynomial_ridge decision_tree --workers 16
-python -m airbnb_ml.tune --config artifacts/runs/phase1-local/prepared_config.json --run-id phase4-b --families random_forest gradient_boosting xgboost --workers 16
-python -m airbnb_ml.select --config artifacts/runs/phase1-local/prepared_config.json --runs phase4-a phase4-b --run-id phase4-selection
+# Standard profile, three batches of families (each family exactly once overall), all with --workers 18
+python -m airbnb_ml.tune --config artifacts/runs/phase1-local/prepared_config.json --run-id phase4-linear --families dummy ols ridge lasso polynomial_ridge --workers 18
+python -m airbnb_ml.tune --config artifacts/runs/phase1-local/prepared_config.json --run-id phase4-boosting-2 --families gradient_boosting xgboost --workers 18
+python -m airbnb_ml.tune --config artifacts/runs/phase1-local/prepared_config.json --run-id phase4-trees --families decision_tree random_forest --workers 18
+python -m airbnb_ml.select --config artifacts/runs/phase1-local/prepared_config.json --runs phase4-linear phase4-boosting-2 phase4-trees --run-id phase4-selection
 ```
 
 Run IDs cannot be reused. A failed run keeps its directory and a
@@ -49,7 +50,8 @@ check below. The pin is released when `tune` returns. A test runs the CLI with
 
 `selection.json` (the per-family selected record, `ranking`,
 `within_one_se_of_best`, `freezable`, `source_runs`, `team_approved: false`),
-the three merged CSVs, and `result.json` (`stage: "phase4_selection"`).
+the three merged CSVs, and `result.json` (`stage: "phase4_selection"`, including the
+`data_sha256` and `split_manifest_sha256` of the dataset and split the selection was made on).
 
 Before merging, `select` verifies every source run and refuses (exit code 2, no
 run directory created) unless:
@@ -113,6 +115,13 @@ lists families whose mean MAE is within one standard error (`std / sqrt(folds)`)
 of the best family. Treat these as statistically indistinguishable and prefer
 the simpler or cheaper one when the team decides.
 
+Each family's selected MAE is the minimum over many tuned candidates, all
+scored on the same five folds, with no nested cross-validation, so it is
+optimistically biased. The held-out MAE from Phase 5 is the performance
+estimate to report; a gap between the two is expected. The folds are also
+split by listing, not by host, which makes cross-validated MAE optimistic for
+hosts not seen in training (see `docs/evaluation.md`).
+
 Only records with `outlier_policy: none` are selectable, so the primary policy
 (uncapped training prices) always holds. The capped `location` ablation record
 is reported but never selected. Ablation records of the uncapped listing-time
@@ -160,10 +169,17 @@ nearest-subway median is under 1 km everywhere and largest in Staten Island.
 ## Time for the standard run
 
 An earlier estimate of about 3 hours assumed serial ablations and 16 workers,
-before thread pinning, so it no longer applies. The real standard run is
-executed with `--workers 18` in three batches. Its measured wall-clock times
-will be recorded in this section when it finishes. Measured so far: the linear
-batch (`dummy, ols, ridge, lasso, polynomial_ridge`) took about 9 minutes.
+before thread pinning, so it no longer applies. The real standard run was
+executed with `--workers 18` in three batches (measured wall-clock time):
+
+| Batch | Families | Time |
+| --- | --- | --- |
+| 1 | `dummy ols ridge lasso polynomial_ridge` | about 9 minutes |
+| 2 | `gradient_boosting xgboost` | about 21 minutes |
+| 3 | `decision_tree random_forest` | to be recorded |
+
+The boosting batch was run under run id `phase4-boosting-2` after an interrupted first attempt (the
+interrupted attempt is not merged).
 
 ## Batch, merge and freeze procedure
 
@@ -182,5 +198,6 @@ batch (`dummy, ols, ridge, lasso, polynomial_ridge`) took about 9 minutes.
 4. Review `selection.json` with the team (`ranking`, `within_one_se_of_best`,
    `outlier_policy`, and the geography and ablation tables). Only a selection
    with `freezable: true` can be frozen. `team_approved` stays `false` until
-   the team signs off; the freeze step that consumes the selection comes in a
-   later phase task and is not part of these two commands.
+   the team signs off. Freezing is a manual procedure, described in
+   `docs/evaluation.md` ("Freezing the selection"); it is not part of these
+   two commands.

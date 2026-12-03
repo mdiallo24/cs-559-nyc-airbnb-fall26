@@ -13,6 +13,6 @@ def add_price_band(frame: pd.DataFrame) -> pd.DataFrame:
 
 def grouped_errors(frame: pd.DataFrame, group: str) -> pd.DataFrame:
     work = frame.assign(abs_error=(frame.actual - frame.predicted).abs(), residual=frame.actual - frame.predicted)
-    return work.groupby(group, observed=True).agg(
+    return work.groupby(group, observed=True, dropna=False).agg(
         rows=("actual", "size"), mae=("abs_error", "mean"), median_ae=("abs_error", "median"),
         mean_residual=("residual", "mean")).reset_index()

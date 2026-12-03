@@ -27,6 +27,34 @@ It fits each frozen family on all development rows with the `standard` profile a
 partition. Stage: `phase5_final_evaluation`. `--rehearsal`, `--selection` and `--quick` are rejected
 here (exit code 2).
 
+## Freezing the selection
+
+The final run reads only committed evidence, never `artifacts/`. After the team has reviewed the Phase 4
+selection (`docs/tuning.md`), freeze it by hand. `<sel>` is the passed, non-rehearsal selection run
+(`artifacts/runs/<sel>/`):
+
+1. Copy the selection run's evidence unchanged (byte for byte; do not reformat or re-save the JSON):
+   `reports/phase4/selection.json` and `reports/phase4/result.json`.
+2. Compute the hash of the copied `result.json`:
+   `python -c "import hashlib; print(hashlib.sha256(open('reports/phase4/result.json','rb').read()).hexdigest())"`
+3. Create `configs/frozen-selection.json`. The gate below reads exactly these fields; extra fields
+   (such as who approved it) are ignored:
+
+   ```json
+   {
+     "team_approved": true,
+     "freezable": true,
+     "phase4_result_sha256": "<hash from step 2>",
+     "families": { "<copy the whole \"families\" object of reports/phase4/selection.json>": {} }
+   }
+   ```
+
+   `families` must be identical to the `families` in `reports/phase4/selection.json`. Set
+   `team_approved` to `true` only once the team has approved the selection.
+4. Commit `reports/phase4/` and the frozen file in one pull request, with the team's approval
+   recorded in the pull request. Line-ending conversion would change the hash, so after merging check
+   the hash again on a fresh checkout (a mismatch makes the gate refuse the run, which is safe).
+
 ## Gate rules for the final run
 
 The final run starts only if all of these hold; otherwise it exits with code 2 before creating a run
@@ -40,7 +68,9 @@ directory:
   after the run is therefore detected.
 - Every family entry (frozen or, in a rehearsal, selected) names a known model family and has `feature_set`,
   `target_transform`, `outlier_policy`, `outlier_quantile`, `params` and `mean_mae`; a malformed entry stops the
-  run with exit code 2 before any run directory is created or the test partition is read.
+  run with exit code 2 before any run directory is created or the test partition is read. Each model is also
+  built and given its frozen parameters at this point, so an unknown parameter name or transform is refused
+  the same way.
 - No final evaluation exists yet: no run (every `manifest.json` at any depth under `artifacts/runs`, plus
   the configured output directory if it is elsewhere) with stage `phase5_final_evaluation` that contains
   `result.json`, `metrics.csv` or `predictions.csv`, and no committed `reports/phase5/result.json`. An
@@ -54,6 +84,19 @@ before that point (only a manifest, `failure.json` or models) produced no result
 count and may be retried; any such retry must be disclosed in the report. A run that crashed after
 writing `metrics.csv` or `predictions.csv` has already produced test-set results, so it counts as
 the final evaluation and blocks further runs.
+
+## After the final run
+
+`artifacts/` is git-ignored, so the final run's own directory exists only on the machine that ran it.
+The committed `reports/phase5/result.json` is the only thing that stops a second final run from
+another clone. Immediately after the single final run succeeds:
+
+1. Copy the run's `result.json` to `reports/phase5/result.json`, and copy the tables and figures intended
+   for the report (`metrics.csv`, `paired_differences.csv`, `errors_by_*.csv`, `figures/*.png`, and any
+   others you cite) into `reports/phase5/`.
+2. Commit and push that directory before doing anything else with the test results.
+3. Do not run the final evaluation again, and do not change the frozen selection afterwards. A retry after
+   a crash that produced no `metrics.csv` or `predictions.csv` is allowed but must be disclosed.
 
 ## Outputs
 
@@ -87,6 +130,21 @@ switching models. The final line the CLI prints names the CV-selected model and 
   replacement and keeps every listing of a drawn host, because listings of one host are not independent.
   They apply to `metrics.csv` (MAE interval) and `paired_differences.csv`, and `result.json` records the
   method as `interval_method`. They are wider than listing-level intervals when errors cluster by host.
+
+## Reading the numbers
+
+- The selected configuration's cross-validated MAE (`cv_mean_mae`) is the minimum over many tuned
+  candidates evaluated on the same five folds, with no nested cross-validation, so it is optimistically
+  biased. The held-out MAE is the performance estimate to report; a gap between the two is expected.
+- Paired differences are model minus reference, in dollars of MAE: a negative value means the model has
+  the lower error. The reference is the dummy median baseline or the CV-selected model (a row's `reference`
+  column); the interval is the host-clustered bootstrap interval of that mean difference.
+- The one-hot encoding keeps every category level, so OLS coefficients are not uniquely identified
+  (the encoded columns are collinear with the intercept and with each other); read them as
+  associations of combinations, and prefer the regularised models' coefficients. Coefficients of models
+  fitted on `log1p` price are on the log scale (roughly proportional changes), not in dollars.
+- Predictions of `log1p`-target models are back-transformed with `expm1` without a retransformation bias
+  correction (so they tend to understate the mean price), and every prediction is floored at $0.
 
 ## Limitations
 

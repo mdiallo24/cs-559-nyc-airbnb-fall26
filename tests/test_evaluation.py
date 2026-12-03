@@ -22,7 +22,9 @@ from airbnb_ml.models.registry import build_model
 from airbnb_ml.prepare import main as prepare_main
 from airbnb_ml.preprocessing.pipelines import build_preprocessor
 from airbnb_ml.preprocessing.development import load_development
-from airbnb_ml.preprocessing.heldout import final_evaluation_done, load_frozen_selection
+from airbnb_ml.preprocessing.data_audit import DataValidationError
+from airbnb_ml.preprocessing.heldout import final_evaluation_done, load_frozen_selection, load_test
+from airbnb_ml.provenance import sha256
 from airbnb_ml.select import main as select_main
 from airbnb_ml.tune import main as tune_main
 from airbnb_ml.visualization.results import write_result_figures
@@ -472,7 +474,7 @@ def test_final_run_fits_all_development_rows_with_the_frozen_configuration(tuned
                         lambda case, *, profile: profiles.append(profile) or real(case, profile=profile))
     assert evaluate_main(["--config", prepared, "--run-id", "f1"]) == 0
     run = root / "artifacts/runs/f1"
-    assert profiles == ["standard"] * len(families)
+    assert profiles == ["standard"] * (2 * len(families))      # once to validate, once to fit
     config = ExperimentConfig.load(Path(prepared), root)
     development, _ = load_development(root, config)
     result = json.loads((run / "result.json").read_text())
@@ -546,3 +548,81 @@ def test_in_depth_analysis_follows_the_cross_validation_choice_not_the_heldout_l
     assert (run / "importance_ridge.csv").exists() and (run / "coefficients_ridge.csv").exists()
     assert not (run / "importance_dummy.csv").exists()            # the held-out leader is not analysed in depth
     assert figure_calls and figure_calls[0]["best"] == "ridge"
+
+
+def test_rehearsal_refuses_a_frozen_parameter_the_model_does_not_have(tuned_repository, capsys):
+    root, prepared = tuned_repository
+    selection = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())
+    selection["families"]["ridge"]["params"] = {"not_a_parameter": 1.0}
+    write(root / "bad-params.json", selection)
+    before = run_dirs(root)
+    with pytest.raises(SystemExit) as stop:
+        evaluate_main(["--config", prepared, "--run-id", "bad", "--rehearsal", "--quick",
+                       "--selection", "bad-params.json"])
+    assert stop.value.code == 2 and "not_a_parameter" in capsys.readouterr().err
+    assert run_dirs(root) == before
+
+
+def test_final_run_refuses_a_frozen_parameter_the_model_does_not_have_before_the_test_set_is_read(
+        tuned_repository, monkeypatch, capsys):
+    root, prepared = tuned_repository
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("The held-out partition was opened")
+
+    monkeypatch.setattr(evaluate_module, "load_test", forbidden)
+    families = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())["families"]
+    families["ridge"]["params"] = {"not_a_parameter": 1.0}
+    freeze(root, families)
+    before = run_dirs(root)
+    with pytest.raises(SystemExit) as stop:
+        evaluate_main(["--config", prepared, "--run-id", "bad"])
+    assert stop.value.code == 2 and "not_a_parameter" in capsys.readouterr().err
+    assert run_dirs(root) == before
+
+
+def test_evaluation_pins_numerical_threads_and_releases_them(tuned_repository, monkeypatch):
+    import threadpoolctl
+    _, prepared = tuned_repository
+    seen, real = [], evaluate_module.evaluate_models
+    before = [m["num_threads"] for m in threadpoolctl.threadpool_info()]
+
+    def spy(*args, **kwargs):
+        seen.append([m["num_threads"] for m in threadpoolctl.threadpool_info()])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(evaluate_module, "evaluate_models", spy)
+    assert evaluate_main(["--config", prepared, "--run-id", "pin", "--rehearsal", "--quick",
+                          "--selection", "artifacts/runs/p4s/selection.json"]) == 0
+    assert seen and set(seen[0]) == {1}
+    assert [m["num_threads"] for m in threadpoolctl.threadpool_info()] == before
+
+
+def test_selection_result_records_the_dataset_and_split_hashes(tuned_repository):
+    root, prepared = tuned_repository
+    result = json.loads((root / "artifacts/runs/p4s/result.json").read_text())
+    config = ExperimentConfig.load(Path(prepared), root)
+    assert result["data_sha256"] == sha256(root / config.data_path)
+    assert result["split_manifest_sha256"] == sha256(root / config.split_manifest_path)
+    tuning = json.loads((root / "artifacts/runs/p4/manifest.json").read_text())
+    assert (result["data_sha256"], result["split_manifest_sha256"]) == (
+        tuning["data_sha256"], tuning["split_manifest_sha256"])
+
+
+def test_load_test_refuses_a_test_partition_changed_after_preparation(tuned_repository):
+    root, prepared = tuned_repository
+    config = ExperimentConfig.load(Path(prepared), root)
+    path = root / "artifacts/runs/p1/data/splits/test.csv"
+    frame, _ = load_test(root, config)                             # untouched synthetic partition loads
+    assert len(frame) > 0
+    path.write_text(path.read_text().replace("\n", "\n", 1) + " ")  # any byte changed after Phase 1
+    with pytest.raises(DataValidationError, match="does not match the passed Phase 1 record"):
+        load_test(root, config)
+
+
+def test_grouped_errors_keep_rows_with_a_missing_group():
+    frame = pd.DataFrame({"actual": [10., 20., 30., 40.], "predicted": [11., 22., 33., 44.],
+                          "room_type": ["a", None, "b", None]})
+    grouped = grouped_errors(frame, "room_type")
+    assert grouped["rows"].sum() == len(frame)
+    assert grouped.room_type.isna().sum() == 1 and grouped.loc[grouped.room_type.isna(), "rows"].item() == 2
