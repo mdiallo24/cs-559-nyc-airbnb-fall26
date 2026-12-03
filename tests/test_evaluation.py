@@ -8,6 +8,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from airbnb_ml.evaluation.errors import add_price_band, grouped_errors
+from airbnb_ml.evaluation.interpret import linear_coefficients, raw_permutation_importance
+from airbnb_ml.evaluation.metrics import bootstrap_mae_ci, paired_mae_difference, regression_metrics
+from airbnb_ml.features.definitions import get_feature_set
+from airbnb_ml.models.registry import build_model
 from airbnb_ml.preprocessing.heldout import final_evaluation_done, load_frozen_selection
 
 from test_data_preparation import raw_frame, saved_repository  # noqa: F401
@@ -52,3 +57,39 @@ def test_final_evaluation_done_sees_completed_runs_and_committed_reports(tmp_pat
     assert final_evaluation_done(tmp_path, "artifacts/runs") == ["a"]
     write(tmp_path / "reports/phase5/result.json", {"status": "passed"})
     assert final_evaluation_done(tmp_path, "artifacts/runs") == ["a", "reports/phase5"]
+
+
+def test_regression_metrics_hand_computed():
+    m = regression_metrics(np.array([10., 20., 30.]), np.array([12., 18., 33.]))
+    assert m["mae"] == pytest.approx(7 / 3) and m["rmse"] == pytest.approx(np.sqrt(17 / 3))
+    assert m["median_ae"] == 2 and m["r2"] == pytest.approx(1 - 17 / 200)
+
+
+def test_bootstrap_intervals_are_seeded_and_sensible():
+    rng = np.random.default_rng(0)
+    y, p = rng.uniform(50, 300, 500), rng.uniform(50, 300, 500)
+    low, high = bootstrap_mae_ci(y, p, seed=42)
+    assert low < np.mean(np.abs(y - p)) < high and (low, high) == bootstrap_mae_ci(y, p, seed=42)
+    assert paired_mae_difference(y, p, p, seed=42) == {"mean": 0.0, "low": 0.0, "high": 0.0}
+    better = paired_mae_difference(y, y, p, seed=42)             # perfect predictions vs noise
+    assert better["high"] < 0
+
+
+def test_grouped_errors_and_price_bands():
+    frame = pd.DataFrame({"actual": [40., 60., 150., 600.], "predicted": [50., 50., 100., 300.],
+                          "room_type": ["a", "a", "b", "b"]})
+    g = grouped_errors(frame, "room_type").set_index("room_type")
+    assert g.loc["a", "mae"] == 10 and g.loc["b", "mae"] == 175 and g.loc["b", "mean_residual"] == 175
+    assert g["rows"].sum() == 4
+    assert add_price_band(frame).price_band.astype(str).tolist() == ["0-50", "50-100", "100-200", "500+"]
+
+
+def test_linear_coefficients_and_permutation_importance(saved_repository):
+    _, config, eligible = saved_repository
+    fitted = build_model(replace(config, model="ridge"), profile="smoke").fit(eligible, eligible.price)
+    coefficients = linear_coefficients(fitted)
+    names = fitted.estimator_.regressor_.named_steps["preprocess"].get_feature_names_out()
+    assert set(coefficients.feature) == set(names) and coefficients.coefficient.abs().is_monotonic_decreasing
+    columns = get_feature_set(config.feature_set).columns
+    importance = raw_permutation_importance(fitted, eligible, eligible.price, columns, seed=42, n_repeats=2)
+    assert set(importance.feature) == set(columns) and np.isfinite(importance.mean_mae_increase).all()
