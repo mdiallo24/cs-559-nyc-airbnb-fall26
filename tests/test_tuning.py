@@ -8,6 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 import threadpoolctl
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import cross_validate
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 from airbnb_ml.config import MODELS
 from airbnb_ml.models.registry import MODEL_ORDER, build_model
@@ -353,19 +357,54 @@ def test_worker_count_does_not_change_tuning_results_and_threads_are_released(sa
 
 
 
+def poison_fold_zero(development):
+    """Corrupt every value of the fold-0 rows that a fit could possibly read."""
+    poisoned = development.copy()
+    held = poisoned.fold.eq(0)
+    poisoned.loc[held, ["price", "minimum_nights", "number_of_reviews", "availability_365"]] = 1e6
+    poisoned.loc[held, ["latitude", "longitude"]] = [40.9, -73.7]
+    poisoned.loc[held, "neighbourhood"] = "POISON"
+    return poisoned
+
+
+def fold_zero_estimator_predictions(make_estimator, frame, scored_rows):
+    """Run the search's own CV (saved-fold splitter, cross_validate) and predict with the split-0 estimator."""
+    result = cross_validate(make_estimator(frame), frame, frame.price.to_numpy(dtype=float),
+                            cv=development_cv(frame, 5), return_estimator=True, error_score="raise",
+                            scoring="neg_mean_absolute_error")
+    return result["estimator"][0].predict(scored_rows)       # PredefinedSplit's first split validates on fold 0
+
+
+def assert_fold_zero_isolated(make_estimator, development):
+    poisoned = poison_fold_zero(development)
+    assert not poisoned.equals(development)
+    np.testing.assert_array_equal(fold_zero_estimator_predictions(make_estimator, development, development),
+                                  fold_zero_estimator_predictions(make_estimator, poisoned, development))
+
+
 @pytest.mark.parametrize("family", ["ridge", "lasso", "random_forest", "xgboost"])
 @pytest.mark.parametrize("feature_set", ["location", "geo"])
 def test_validation_rows_cannot_influence_a_training_fit(config, development, family, feature_set):
-    """Corrupt every validation-fold value; a model fitted on the other folds must not change."""
+    """The estimator CV trains for validation fold 0 is blind to every value in fold 0."""
     case = replace(config, model=family, target_transform="log1p", feature_set=feature_set)
-    poisoned = development.copy()
-    held = poisoned.fold.eq(0)
-    poisoned.loc[held, ["price", "minimum_nights"]] = 1e6
-    poisoned.loc[held, ["latitude", "longitude"]] = [40.9, -73.7]
-    poisoned.loc[held, "neighbourhood"] = "POISON"
-    clean_fit = build_model(case, profile="smoke").fit(development[~held], development[~held].price)
-    poisoned_fit = build_model(case, profile="smoke").fit(poisoned[~held], poisoned[~held].price)
-    np.testing.assert_array_equal(clean_fit.predict(development), poisoned_fit.predict(development))
+    assert_fold_zero_isolated(lambda frame: build_model(case, profile="smoke"), development)
+
+
+def test_validation_rows_cannot_influence_a_capped_training_fit(config, development):
+    case = replace(config, model="ridge", target_transform="log1p", feature_set="location",
+                   outlier_policy="train_quantile_cap", outlier_quantile=0.99)
+    assert_fold_zero_isolated(lambda frame: build_model(case, profile="smoke"), development)
+
+
+def test_the_isolation_check_fails_for_a_pipeline_that_fits_its_scaler_on_the_whole_frame(development):
+    """Negative control: a scaler fitted on all rows before CV leaks fold 0 into the split-0 estimator."""
+    def leaky(frame):
+        scaler = StandardScaler().fit(frame[["minimum_nights", "number_of_reviews"]])
+        return make_pipeline(FunctionTransformer(lambda X: scaler.transform(X[["minimum_nights", "number_of_reviews"]])),
+                             Ridge(alpha=1.0))
+
+    with pytest.raises(AssertionError):
+        assert_fold_zero_isolated(leaky, development)
 
 
 def test_cv_scores_ignore_validation_targets_when_fitting(config, development):
