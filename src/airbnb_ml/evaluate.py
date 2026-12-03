@@ -49,6 +49,7 @@ def evaluate_models(directory, config, families, train, heldout, *, profile, rep
     """Fit each frozen configuration on `train`, score on `heldout`, and write every analysis output."""
     (directory / "models").mkdir()
     y_train, y = train.price.to_numpy(dtype=float), heldout.price.to_numpy(dtype=float)
+    hosts = heldout.host_id.to_numpy()                   # intervals resample whole hosts, not single listings
     rows, predictions, fitted = [], {}, {}
     for family in [f for f in MODEL_ORDER if f in families]:
         frozen = families[family]
@@ -62,7 +63,7 @@ def evaluate_models(directory, config, families, train, heldout, *, profile, rep
         fit_seconds = time.perf_counter() - started
         predicted = model.predict(heldout)
         joblib.dump(model, directory / "models" / f"{family}.joblib")
-        low, high = bootstrap_mae_ci(y, predicted, seed=config.seed)
+        low, high = bootstrap_mae_ci(y, predicted, seed=config.seed, groups=hosts)
         rows.append({"model": family, **regression_metrics(y, predicted), "mae_ci_low": low, "mae_ci_high": high,
                      "fit_seconds": fit_seconds, "cv_mean_mae": frozen["mean_mae"],
                      "feature_set": case.feature_set, "target_transform": case.target_transform,
@@ -78,7 +79,7 @@ def evaluate_models(directory, config, families, train, heldout, *, profile, rep
                                     "room_type": heldout.room_type.to_numpy()}) for f in order], ignore_index=True)
     long.to_csv(directory / "predictions.csv", index=False, mode="x")
     references = [r for r in dict.fromkeys(["dummy", best]) if r in predictions]
-    pd.DataFrame([{"model": f, "reference": r, **paired_mae_difference(y, predictions[f], predictions[r], seed=config.seed)}
+    pd.DataFrame([{"model": f, "reference": r, **paired_mae_difference(y, predictions[f], predictions[r], seed=config.seed, groups=hosts)}
                   for r in references for f in order if f != r],
                  columns=["model", "reference", "mean", "low", "high"]).to_csv(
         directory / "paired_differences.csv", index=False, mode="x")
@@ -146,6 +147,7 @@ def main(argv=None):
             "status": "passed", "stage": stage, "heldout": label, "heldout_rows": len(heldout),
             "training_rows": len(train), "families": metrics.model.tolist(), "cv_selected_model": metrics.model.iloc[0],
             "lowest_heldout_mae_model": metrics.model.loc[metrics.mae.idxmin()],
+            "interval_method": "host-clustered percentile bootstrap (95%, 2000 resamples of host_id)",
             "test_set_status": config.test_set_status, "test_features_read": not args.rehearsal,
             "outputs_sha256": outputs})
     except Exception as exc:

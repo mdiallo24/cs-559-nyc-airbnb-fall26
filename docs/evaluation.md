@@ -41,9 +41,10 @@ directory:
 - Every family entry (frozen or, in a rehearsal, selected) names a known model family and has `feature_set`,
   `target_transform`, `outlier_policy`, `outlier_quantile`, `params` and `mean_mae`; a malformed entry stops the
   run with exit code 2 before any run directory is created or the test partition is read.
-- No final evaluation exists yet: no run under the output directory with stage
-  `phase5_final_evaluation` that contains `result.json`, `metrics.csv` or `predictions.csv`, and no
-  committed `reports/phase5/result.json`. An unreadable run manifest stops the run with a clear error.
+- No final evaluation exists yet: no run (every `manifest.json` at any depth under `artifacts/runs`, plus
+  the configured output directory if it is elsewhere) with stage `phase5_final_evaluation` that contains
+  `result.json`, `metrics.csv` or `predictions.csv`, and no committed `reports/phase5/result.json`. An
+  unreadable run manifest stops the run with a clear error.
 - The test partition matches the passed Phase 1 record (hash and row count), checked by `load_test`.
 
 ### Crashed final runs
@@ -82,12 +83,17 @@ switching models. The final line the CLI prints names the CV-selected model and 
   share importance, so a low value does not mean a feature is unrelated to price.
 - Linear coefficients are on the preprocessed (encoded, scaled) feature space and the transformed target.
 - Price-band errors use fixed bands `[0,50)`, `[50,100)`, `[100,200)`, `[200,500)`, `500+` by actual price.
-- Bootstrap intervals resample test listings and treat them as independent.
+- Bootstrap intervals are host-clustered: each of the 2,000 replicates resamples whole `host_id` groups with
+  replacement and keeps every listing of a drawn host, because listings of one host are not independent.
+  They apply to `metrics.csv` (MAE interval) and `paired_differences.csv`, and `result.json` records the
+  method as `interval_method`. They are wider than listing-level intervals when errors cluster by host.
 
 ## Limitations
 
 - The test partition was previously evaluated (`test_set_status`: `previously_evaluated`), so the final
   numbers are not a fresh untouched estimate and the report must say so.
-- 2,144 hosts appear in both development and test data. Listings of the same host are correlated, so
-  test error may be optimistic relative to unseen hosts.
+- 2,144 hosts appear in both development and test data, and the split and the cross-validation folds are
+  both made by listing, not by host. Both the cross-validated MAE and the held-out MAE are therefore
+  optimistic for hosts never seen in training; the host-clustered intervals account for dependence in the
+  scored sample but not for this train/test host overlap.
 - The rehearsal score on development fold 0 is a pipeline check, not an accuracy estimate.

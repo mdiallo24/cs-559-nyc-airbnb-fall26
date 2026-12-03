@@ -60,20 +60,28 @@ def load_frozen_selection(root: Path) -> dict:
 
 
 def final_evaluation_done(root: Path, output_dir: str) -> list[str]:
-    """Runs that produced final-evaluation results, even if they crashed afterwards, plus the committed report."""
-    done = []
-    for manifest in sorted((root / output_dir).glob("*/manifest.json")):
-        run = manifest.parent
-        try:
-            payload = json.loads(manifest.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise ValueError(f"Unreadable run manifest in {run.name}: {exc}") from exc
-        if not isinstance(payload, dict):
-            raise ValueError(f"Unreadable run manifest in {run.name}: expected a JSON object")
-        stage = payload.get("stage")
-        if stage == "phase5_final_evaluation" and any(
-                (run / name).exists() for name in ("result.json", "metrics.csv", "predictions.csv")):
-            done.append(run.name)
+    """Runs that produced final-evaluation results, even if they crashed afterwards, plus the committed report.
+
+    Every manifest under ``<root>/artifacts/runs`` (at any depth) and under the configured output directory is
+    checked, so a final run written to a different or nested output directory is still found.
+    """
+    done, seen = [], set()
+    for base in dict.fromkeys([root / "artifacts/runs", root / output_dir]):
+        for manifest in sorted(base.rglob("manifest.json")):
+            run = manifest.parent
+            if run.resolve() in seen:
+                continue
+            seen.add(run.resolve())
+            label = run.relative_to(base).as_posix()
+            try:
+                payload = json.loads(manifest.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                raise ValueError(f"Unreadable run manifest in {label}: {exc}") from exc
+            if not isinstance(payload, dict):
+                raise ValueError(f"Unreadable run manifest in {label}: expected a JSON object")
+            if payload.get("stage") == "phase5_final_evaluation" and any(
+                    (run / name).exists() for name in ("result.json", "metrics.csv", "predictions.csv")):
+                done.append(label)
     if (root / "reports/phase5/result.json").exists():
         done.append("reports/phase5")
     return done

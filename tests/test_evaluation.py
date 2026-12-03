@@ -178,6 +178,16 @@ def test_final_evaluation_done_sees_completed_runs_and_committed_reports(tmp_pat
     assert final_evaluation_done(tmp_path, "artifacts/runs") == ["a", "reports/phase5"]
 
 
+def test_final_evaluation_done_finds_a_final_run_written_under_another_output_directory(tmp_path):
+    write(tmp_path / "artifacts/runs/other/run7/manifest.json", {"stage": "phase5_final_evaluation"})
+    write(tmp_path / "artifacts/runs/other/run7/result.json", {"status": "passed"})
+    write(tmp_path / "artifacts/runs/other/rehearsal/manifest.json", {"stage": "phase5_rehearsal"})
+    write(tmp_path / "elsewhere/late/manifest.json", {"stage": "phase5_final_evaluation"})
+    write(tmp_path / "elsewhere/late/metrics.csv", {})
+    assert final_evaluation_done(tmp_path, "artifacts/runs/unrelated") == ["other/run7"]
+    assert final_evaluation_done(tmp_path, "elsewhere") == ["other/run7", "late"]
+
+
 @pytest.mark.parametrize("name", ["metrics.csv", "predictions.csv"])
 def test_final_evaluation_done_counts_a_run_that_crashed_after_producing_results(tmp_path, name):
     write(tmp_path / "artifacts/runs/x/manifest.json", {"stage": "phase5_final_evaluation"})
@@ -223,6 +233,50 @@ def test_bootstrap_intervals_are_seeded_and_sensible():
     assert paired_mae_difference(y, p, p, seed=42) == {"mean": 0.0, "low": 0.0, "high": 0.0}
     better = paired_mae_difference(y, y, p, seed=42)             # perfect predictions vs noise
     assert better["high"] < 0
+
+
+def clustered_errors(groups=10, size=40):
+    """Absolute error is constant inside a group (one host, one error level)."""
+    levels = np.linspace(1.0, 40.0, groups)
+    host = np.repeat(np.arange(groups), size)
+    y = np.full(groups * size, 100.0)
+    return y, y + levels[host], host
+
+
+def test_cluster_bootstrap_with_singleton_groups_is_a_valid_interval():
+    rng = np.random.default_rng(1)
+    y, p = rng.uniform(50, 300, 300), rng.uniform(50, 300, 300)
+    low, high = bootstrap_mae_ci(y, p, seed=5, groups=np.arange(300))
+    assert low < np.mean(np.abs(y - p)) < high
+    assert (low, high) == pytest.approx(bootstrap_mae_ci(y, p, seed=5), rel=0.2)   # same population, different draws
+    diff = paired_mae_difference(y, p, p[::-1], seed=5, groups=np.arange(300))
+    assert diff["low"] < diff["mean"] < diff["high"]
+
+
+def test_cluster_bootstrap_is_wider_when_errors_are_clustered_by_group():
+    y, p, host = clustered_errors()
+    row_low, row_high = bootstrap_mae_ci(y, p, seed=3)
+    low, high = bootstrap_mae_ci(y, p, seed=3, groups=host)
+    assert high - low > 3 * (row_high - row_low)
+    assert low < np.mean(np.abs(y - p)) < high
+    reference = np.full_like(p, 100.0 + 20.0)
+    row = paired_mae_difference(y, p, reference, seed=3)
+    clustered = paired_mae_difference(y, p, reference, seed=3, groups=host)
+    assert clustered["mean"] == row["mean"] and clustered["high"] - clustered["low"] > row["high"] - row["low"]
+
+
+def test_cluster_bootstrap_is_reproducible_and_does_not_mutate_inputs():
+    y, p, host = clustered_errors()
+    host_labels = host.astype(object)
+    before = (y.copy(), p.copy(), host_labels.copy())
+    first = bootstrap_mae_ci(y, p, seed=9, groups=host_labels)
+    assert first == bootstrap_mae_ci(y, p, seed=9, groups=host_labels)
+    assert first != bootstrap_mae_ci(y, p, seed=10, groups=host_labels)
+    paired = paired_mae_difference(y, p, p + 1, seed=9, groups=host_labels)
+    assert paired == paired_mae_difference(y, p, p + 1, seed=9, groups=host_labels)
+    for after, original in zip((y, p, host_labels), before):
+        np.testing.assert_array_equal(after, original)
+    assert bootstrap_mae_ci(y, p, seed=9, groups=None) == bootstrap_mae_ci(y, p, seed=9)   # None keeps the row-level default
 
 
 def test_grouped_errors_and_price_bands():
@@ -313,6 +367,7 @@ def test_rehearsal_runs_the_whole_pipeline_without_the_test_partition(tuned_repo
     assert result["stage"] == "phase5_rehearsal" and result["heldout"] == "development fold 0"
     metrics = pd.read_csv(run / "metrics.csv")
     assert set(metrics.model) == {"dummy", "ridge"} and np.isfinite(metrics.mae).all()
+    assert "host-clustered" in result["interval_method"] and "host_id" in pd.read_csv(run / "predictions.csv")
     assert (metrics.mae_ci_low <= metrics.mae).all() and (metrics.mae <= metrics.mae_ci_high).all()
     for name in ("paired_differences.csv", "errors_by_room_type.csv", "errors_by_price_band.csv",
                  "predictions.csv", "models/ridge.joblib", "figures/predicted_vs_actual.png"):
