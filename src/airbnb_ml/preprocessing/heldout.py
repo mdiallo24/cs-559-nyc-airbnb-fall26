@@ -14,21 +14,39 @@ def load_frozen_selection(root: Path) -> dict:
     frozen = json.loads((root / "configs/frozen-selection.json").read_text())
     if frozen.get("team_approved") is not True or frozen.get("freezable") is not True:
         raise ValueError("Frozen selection is not a team-approved, freezable Phase 4 selection")
+    if not isinstance(frozen.get("families"), dict) or not frozen["families"]:
+        raise ValueError("Frozen selection has no model families")
     result_path = root / "reports/phase4/result.json"
     if sha256(result_path) != frozen.get("phase4_result_sha256"):
         raise ValueError("reports/phase4/result.json does not match the frozen selection")
     result = json.loads(result_path.read_text())
     if result.get("status") != "passed" or result.get("stage") != "phase4_selection":
         raise ValueError("reports/phase4 does not hold a passed Phase 4 selection")
-    recorded = json.loads((root / "reports/phase4/selection.json").read_text())
-    if frozen.get("families") != recorded.get("families"):
+    selection_path = root / "reports/phase4/selection.json"
+    if not selection_path.is_file():
+        raise ValueError("reports/phase4/selection.json is missing")
+    if sha256(selection_path) != result.get("outputs_sha256", {}).get("selection.json"):
+        raise ValueError("reports/phase4/selection.json does not match the recorded Phase 4 result")
+    recorded = json.loads(selection_path.read_text())
+    if recorded.get("freezable") is not True or result.get("freezable") is not True:
+        raise ValueError("The recorded Phase 4 selection is not freezable")
+    if frozen["families"] != recorded.get("families"):
         raise ValueError("Frozen configurations differ from the recorded Phase 4 selection")
     return frozen
 
 
 def final_evaluation_done(root: Path, output_dir: str) -> list[str]:
-    done = [m.parent.name for m in sorted((root / output_dir).glob("*/manifest.json"))
-            if json.loads(m.read_text()).get("stage") == "phase5_final_evaluation" and (m.parent / "result.json").exists()]
+    """Runs that produced final-evaluation results, even if they crashed afterwards, plus the committed report."""
+    done = []
+    for manifest in sorted((root / output_dir).glob("*/manifest.json")):
+        run = manifest.parent
+        try:
+            stage = json.loads(manifest.read_text()).get("stage")
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Unreadable run manifest in {run.name}: {exc}") from exc
+        if stage == "phase5_final_evaluation" and any(
+                (run / name).exists() for name in ("result.json", "metrics.csv", "predictions.csv")):
+            done.append(run.name)
     if (root / "reports/phase5/result.json").exists():
         done.append("reports/phase5")
     return done
