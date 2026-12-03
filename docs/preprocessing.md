@@ -65,12 +65,39 @@ changing the feature set. Input frames are copied before transformation.
   input. Dense conversion is not applied globally to the neighborhood matrix.
 
 The workflow independently fits five folds for every feature set and both
-scaling choices: **50 checks**. It verifies finite, aligned training/validation
+scaling choices: **50 checks**. With the `geo` set added in Phase 4 this is 60
+checks; the recorded Phase 2 evidence predates it. It verifies finite, aligned training/validation
 matrices, training-only imputation medians, scaler training-row counts, feature
 names, sparse storage estimates, and bounded small dense conversions. It saves
 `preprocessing_checks.csv`, `preprocessing_summary.json`, and per-fold names.
 Fitted diagnostic transformers are discarded; model searches must fit fresh
 pipeline clones inside their CV folds.
+
+### Geographic features
+
+The Phase 4 `geo` feature set has the same raw columns as `location` and adds
+six outputs from `GeographicFeatures` (`features/geographic.py`), prefixed
+`geographic__` after the median imputer (with missing indicators) and, for
+linear models, scaling:
+
+- `dist_times_square_km`, `dist_wall_street_km`: haversine distance (Earth
+  radius 6371.0088 km) to Times Square (40.7580, -73.9855) and Wall Street
+  (40.7069, -74.0113).
+- `dist_nearest_subway_km`: haversine distance to the nearest of 496 MTA subway
+  stops (BallTree, haversine metric).
+- `subway_stations_within_500m`: count of stops within 0.5 km.
+- `rot45_u_km`, `rot45_v_km`: east and north offsets from Times Square (local
+  equirectangular, km) rotated 45 degrees: `(east + north)/sqrt 2` and
+  `(north - east)/sqrt 2`.
+
+The station table is the MTA Subway Stations dataset (data.ny.gov 39hk-dx4f),
+stored with a pinned SHA-256 that is verified on every load (see
+`features/resources/README.md`). Nothing is learned from listings or prices:
+landmarks and stations are constants, so `fit` stores only a tree over the
+fixed stations and outputs are identical whichever rows a fold trains on. A
+row with a missing coordinate yields all-NaN outputs, which the fold-local
+imputer then fills. The 2026 station snapshot describing 2019 listings is a
+stated limitation.
 
 The underlying tools are documented in scikit-learn's
 [`SimpleImputer`](https://scikit-learn.org/stable/modules/generated/sklearn.impute.SimpleImputer.html)

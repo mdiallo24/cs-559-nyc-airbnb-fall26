@@ -178,7 +178,7 @@ def test_full_phase2_workflow_never_opens_test_data(saved_repository, monkeypatc
     assert explore_main(["--config", str(config_path), "--run-id", "phase2-test"]) == 0
     directory = root / "artifacts/runs/phase2-test"
     result = json.loads((directory / "result.json").read_text())
-    assert result["fold_preprocessing_checks"] == 50
+    assert result["fold_preprocessing_checks"] == 10 * len(FEATURE_SETS)
     assert not result["test_targets_read"] and not result["test_features_read"]
     assert not result["airbnb_models_trained"]
     assert len(list((directory / "figures").glob("*.png"))) == 4

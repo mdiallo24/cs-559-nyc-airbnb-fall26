@@ -11,7 +11,7 @@ MODELS = frozenset({
     "random_forest", "gradient_boosting", "xgboost",
 })
 FEATURE_SETS = frozenset({
-    "basic", "location", "location_reviews", "location_availability", "full",
+    "basic", "location", "location_reviews", "location_availability", "full", "geo",
 })
 
 

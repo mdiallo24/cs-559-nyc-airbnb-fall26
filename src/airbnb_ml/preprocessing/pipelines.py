@@ -11,6 +11,7 @@ from sklearn.preprocessing import OneHotEncoder, PolynomialFeatures, StandardSca
 from sklearn.utils.validation import check_is_fitted
 
 from airbnb_ml.features.definitions import get_feature_set
+from airbnb_ml.features.geographic import GeographicFeatures
 
 
 class ListingFeatures(TransformerMixin, BaseEstimator):
@@ -81,6 +82,12 @@ def build_preprocessor(feature_set="location", *, scale_numeric=True, polynomial
             # Fixed flags avoid a zero-width sparse branch when training is complete.
             ("polynomial_missing", MissingIndicator(features="all", sparse=True, error_on_new=False), expanded),
         ])
+    if spec.geographic:
+        geo_steps = [("derive", GeographicFeatures()),
+                     ("impute", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True))]
+        if scale_numeric:
+            geo_steps.append(("scale", StandardScaler()))
+        branches.append(("geographic", Pipeline(geo_steps), ["latitude", "longitude"]))
     branches.append(("categorical", categorical, list(spec.categorical)))
     columns = ColumnTransformer(branches, remainder="drop", sparse_threshold=1.0)
     return Pipeline([("features", ListingFeatures(feature_set)), ("columns", columns)])
