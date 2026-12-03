@@ -138,6 +138,17 @@ def test_ablation_variants_and_paired_fold_deltas(config, development):
         assert r["folds_improved"] == int((delta < 0).sum()) and r["target_transform"] == "log1p"
 
 
+def test_parallel_ablation_matches_serial(config, development):
+    base = replace(config, model="ridge", target_transform="log1p")
+    serial = ablate(base, {"alpha": 1.0}, development, profile="smoke", workers=1)
+    parallel = ablate(base, {"alpha": 1.0}, development, profile="smoke", workers=2)
+    assert len(serial) == len(parallel) == 6
+    for s, p in zip(serial, parallel):
+        s, p = dict(s), dict(p)
+        s.pop("fit_seconds"), p.pop("fit_seconds")
+        assert s == p
+
+
 def test_ablation_uses_the_supplied_parameters(config, development, monkeypatch):
     seen = []
     real = ablation_module.evaluate_params
@@ -147,10 +158,18 @@ def test_ablation_uses_the_supplied_parameters(config, development, monkeypatch)
     assert seen == [{"alpha": 7.5}] * 6
 
 
-def rec(model, mae, std=1.0, conv=0, fs="location", target="log1p"):
+def rec(model, mae, std=1.0, conv=0, fs="location", target="log1p", policy="none"):
     return {"model": model, "mean_mae": mae, "std_mae": std, "fold_mae": [mae] * 5, "convergence_warnings": conv,
-            "feature_set": fs, "target_transform": target, "outlier_policy": "none", "outlier_quantile": None,
-            "params": {}, "case_id": f"{model}__{target}__{fs}__none", "candidates": [{"x": 1}]}
+            "feature_set": fs, "target_transform": target, "outlier_policy": policy, "outlier_quantile": None,
+            "params": {}, "case_id": f"{model}__{target}__{fs}__{policy}", "candidates": [{"x": 1}]}
+
+
+def test_selection_ignores_capped_cases():
+    capped = "train_quantile_cap"
+    out = select([rec("ridge", 50, policy=capped), rec("ridge", 60)])
+    assert out["families"]["ridge"]["outlier_policy"] == "none" and out["families"]["ridge"]["mean_mae"] == 60
+    with pytest.raises(ValueError, match="ridge"):
+        select([rec("ridge", 50, policy=capped)])
 
 
 def test_selection_picks_lowest_listing_time_mae_per_family_and_ranks():

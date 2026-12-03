@@ -17,7 +17,7 @@ from airbnb_ml.config import ExperimentConfig
 from airbnb_ml.models.registry import MODEL_ORDER
 from airbnb_ml.preprocessing.development import load_development
 from airbnb_ml.provenance import initialize_run, sha256, write_json
-from airbnb_ml.training.ablation import ablate
+from airbnb_ml.training.ablation import ablate, reference_record
 from airbnb_ml.training.search import tune_case
 
 PRIMARY_FEATURE_SETS = ("location", "geo")
@@ -85,8 +85,9 @@ def main(argv=None):
             geography += [geography_row(by_case["location", t], by_case["geo", t]) for t in ("raw", "log1p")]
             best_location = min((by_case["location", t] for t in ("raw", "log1p")), key=lambda r: r["mean_mae"])
             base = replace(config, model=family, target_transform=best_location["target_transform"])
-            records = ablate(base, best_location["params"], development, profile=estimator_profile)
-            if not np.allclose(records[1]["fold_mae"], best_location["fold_mae"], rtol=1e-9, atol=1e-9):
+            records = ablate(base, best_location["params"], development, profile=estimator_profile,
+                             workers=args.workers)
+            if not np.allclose(reference_record(records)["fold_mae"], best_location["fold_mae"], rtol=1e-9, atol=1e-9):
                 raise ValueError(f"{family}: refitting the tuned location case did not reproduce its fold scores")
             write_json(directory / "ablation" / f"{family}.json", records)
             ablations += records

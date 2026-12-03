@@ -81,20 +81,21 @@ the three merged CSVs, and `result.json` (`stage: "phase4_selection"`).
 
 ## Selection rule
 
-> Per family: lowest mean 5-fold development MAE among converged cases whose
+> Per family: lowest mean 5-fold development MAE among converged, uncapped cases whose
 > feature set uses only information available when a listing is created
 > (basic, location, geo). Review and availability sets are reported as
-> ablations and are not selectable. First record wins ties. Test data is not used.
+> ablations and are not selectable; capped-target cases are likewise reported as an
+> ablation and are not selectable. First record wins ties. Test data is not used.
 
 `ranking` orders the selected families by mean MAE. `within_one_se_of_best`
 lists families whose mean MAE is within one standard error (`std / sqrt(folds)`)
 of the best family. Treat these as statistically indistinguishable and prefer
 the simpler or cheaper one when the team decides.
 
-Note that the ablation records of the listing-time feature sets (including the
-capped `location` record) are candidates for selection alongside the four tuned
-cases, so a selected record can have `outlier_policy: train_quantile_cap`. The
-team should look at `outlier_policy` in `selection.json` before freezing.
+Only records with `outlier_policy: none` are selectable, so the primary policy
+(uncapped training prices) always holds. The capped `location` ablation record
+is reported but never selected. Ablation records of the uncapped listing-time
+feature sets (`basic`, `location`) are candidates alongside the four tuned cases.
 
 ## Geography comparison
 
