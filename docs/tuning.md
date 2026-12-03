@@ -176,7 +176,7 @@ executed with `--workers 18` in three batches (measured wall-clock time):
 | --- | --- | --- |
 | 1 | `dummy ols ridge lasso polynomial_ridge` | about 9 minutes |
 | 2 | `gradient_boosting xgboost` | about 21 minutes |
-| 3 | `decision_tree random_forest` | to be recorded |
+| 3 | `decision_tree random_forest` | 62 minutes |
 
 The boosting batch was run under run id `phase4-boosting-2` after an interrupted first attempt (the
 interrupted attempt is not merged).
