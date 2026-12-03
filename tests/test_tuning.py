@@ -10,6 +10,8 @@ import pytest
 from airbnb_ml.config import MODELS
 from airbnb_ml.models.registry import build_model
 from airbnb_ml.preprocessing.splits import development_cv
+import airbnb_ml.training.ablation as ablation_module
+from airbnb_ml.training.ablation import ABLATION_FEATURE_SETS, ablate
 import airbnb_ml.training.search as search_module
 from airbnb_ml.training.search import (
     PARAM_PREFIX, SEARCH_SPACES, case_id, cv_scores, sample_candidates, tune_case,
@@ -109,3 +111,24 @@ def test_unconverged_candidates_are_never_chosen(config, development, monkeypatc
                         lambda *a: {**real(*a), "convergence_warnings": 1})
     with pytest.raises(ValueError, match="No converged candidate"):
         tune_case(case, development, profile="smoke", n_iter=2)
+
+
+def test_ablation_variants_and_paired_fold_deltas(config, development):
+    records = ablate(replace(config, model="ridge", target_transform="log1p"), {"alpha": 1.0}, development, profile="smoke")
+    variants = [(r["feature_set"], r["outlier_policy"]) for r in records]
+    assert variants == [*((fs, "none") for fs in ABLATION_FEATURE_SETS), ("location", "train_quantile_cap")]
+    location = records[1]
+    assert location["mean_delta_vs_location"] == 0 and location["folds_improved"] == 0
+    for r in records:
+        delta = np.array(r["fold_mae"]) - np.array(location["fold_mae"])
+        np.testing.assert_allclose(r["delta_vs_location_fold_mae"], delta, rtol=1e-12, atol=1e-12)
+        assert r["folds_improved"] == int((delta < 0).sum()) and r["target_transform"] == "log1p"
+
+
+def test_ablation_uses_the_supplied_parameters(config, development, monkeypatch):
+    seen = []
+    real = ablation_module.evaluate_params
+    monkeypatch.setattr(ablation_module, "evaluate_params",
+                        lambda c, params, d, p: seen.append(dict(params)) or real(c, params, d, p))
+    ablate(replace(config, model="ridge"), {"alpha": 7.5}, development, profile="smoke")
+    assert seen == [{"alpha": 7.5}] * 6
