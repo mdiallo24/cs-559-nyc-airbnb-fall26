@@ -14,6 +14,7 @@ from airbnb_ml.evaluation.metrics import bootstrap_mae_ci, paired_mae_difference
 from airbnb_ml.features.definitions import get_feature_set
 from airbnb_ml.models.registry import build_model
 from airbnb_ml.preprocessing.heldout import final_evaluation_done, load_frozen_selection
+from airbnb_ml.visualization.results import write_result_figures
 
 from test_data_preparation import raw_frame, saved_repository  # noqa: F401
 
@@ -93,3 +94,17 @@ def test_linear_coefficients_and_permutation_importance(saved_repository):
     columns = get_feature_set(config.feature_set).columns
     importance = raw_permutation_importance(fitted, eligible, eligible.price, columns, seed=42, n_repeats=2)
     assert set(importance.feature) == set(columns) and np.isfinite(importance.mean_mae_increase).all()
+
+
+def test_result_figures_are_written(tmp_path):
+    rng = np.random.default_rng(0)
+    n = 60
+    predictions = pd.DataFrame({"model": np.repeat(["ridge", "xgboost"], n // 2), "actual": rng.uniform(30, 400, n),
+                                "predicted": rng.uniform(30, 400, n),
+                                "neighbourhood_group": rng.choice(["Manhattan", "Brooklyn"], n),
+                                "room_type": rng.choice(["Private room", "Entire home/apt"], n)})
+    importance = pd.DataFrame({"feature": ["room_type", "latitude"], "mean_mae_increase": [20., 5.], "std": [1., .5]})
+    paths = write_result_figures(predictions, importance, tmp_path)
+    assert paths == ["figures/predicted_vs_actual.png", "figures/residuals_by_borough.png",
+                     "figures/mae_by_room_type.png", "figures/permutation_importance.png"]
+    assert all((tmp_path / p).stat().st_size > 1000 for p in paths)
