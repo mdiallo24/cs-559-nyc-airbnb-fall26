@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
+import threadpoolctl
 
 from airbnb_ml.config import MODELS
 from airbnb_ml.models.registry import MODEL_ORDER, build_model
@@ -296,3 +297,20 @@ def test_family_coverage_requires_each_of_the_nine_exactly_once():
         check_families([*MODEL_ORDER, "ridge"], require_all=True)
     with pytest.raises(ValueError, match="more than one"):
         check_families(["ridge", "ridge"], require_all=False)
+
+
+def test_worker_count_does_not_change_tuning_results_and_threads_are_released(saved_repository, monkeypatch):
+    root, _, _ = saved_repository
+    monkeypatch.chdir(root)
+    assert prepare_main(["--config", "configs/default.json", "--run-id", "p1"]) == 0
+    base = ["--config", "artifacts/runs/p1/prepared_config.json", "--profile", "quick",
+            "--families", "ridge", "random_forest"]
+    threads = [m["num_threads"] for m in threadpoolctl.threadpool_info()]
+    assert tune_main([*base, "--run-id", "w1", "--workers", "1"]) == 0
+    assert [m["num_threads"] for m in threadpoolctl.threadpool_info()] == threads
+    assert tune_main([*base, "--run-id", "w2", "--workers", "2"]) == 0
+    assert [m["num_threads"] for m in threadpoolctl.threadpool_info()] == threads
+    for name in ("tuning_summary.csv", "geography_comparison.csv", "ablation_summary.csv"):
+        one = pd.read_csv(root / "artifacts/runs/w1" / name).drop(columns="fit_seconds", errors="ignore")
+        two = pd.read_csv(root / "artifacts/runs/w2" / name).drop(columns="fit_seconds", errors="ignore")
+        pd.testing.assert_frame_equal(one, two, check_exact=True)

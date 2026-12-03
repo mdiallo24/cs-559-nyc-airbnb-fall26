@@ -23,10 +23,16 @@ python -m airbnb_ml.select --config artifacts/runs/phase1-local/prepared_config.
 Run IDs cannot be reused. A failed run keeps its directory and a
 `failure.json`; retry under a new `--run-id`.
 
-`--workers N` evaluates the candidates of one search in N parallel processes.
-The tuner pins BLAS to one thread (including in the workers) so that results do
-not depend on `--workers`: multi-threaded and single-threaded OLS differ by
-about 1e-4 dollars, which would otherwise break the reproduction check below.
+`--workers N` runs up to N parallel processes. It parallelises the candidates
+of each search and, separately, the six ablation variants of a family (so
+ablations use at most 6 processes; `ablate(..., workers=)`). `tune` pins
+numerical libraries (BLAS/OpenMP) to one thread per process, in the main
+process and in every worker, so that
+results do not depend on `--workers`: multi-threaded and single-threaded OLS
+differ by about 1e-4 dollars, which would otherwise break the reproduction
+check below. The pin is released when `tune` returns. A test runs the CLI with
+`--workers 1` and `--workers 2` and requires identical summary tables
+(except `fit_seconds`).
 
 ### Outputs of `tune`
 
@@ -35,6 +41,7 @@ about 1e-4 dollars, which would otherwise break the reproduction check below.
 - `tuning/<case_id>.json`: best candidate, fold scores and every candidate tried, per search.
 - `ablation/<family>.json`: the six ablation records of a non-dummy family.
 - `tuning_summary.csv`, `geography_comparison.csv`, `ablation_summary.csv`.
+- `development_inputs.json`: SHA-256 of each development input file, re-checked at the end of the run.
 - `result.json` (`stage: "phase4_tuning"`, `profile`, `families`, SHA-256 of every output),
   plus the usual `manifest.json`, `config.json`, `source.json`, `environment.json`.
 
@@ -43,6 +50,19 @@ about 1e-4 dollars, which would otherwise break the reproduction check below.
 `selection.json` (the per-family selected record, `ranking`,
 `within_one_se_of_best`, `freezable`, `source_runs`, `team_approved: false`),
 the three merged CSVs, and `result.json` (`stage: "phase4_selection"`).
+
+Before merging, `select` verifies every source run and refuses (exit code 2, no
+run directory created) unless:
+
+- `result.json` says `status: passed`, `stage: phase4_tuning`, and, without
+  `--rehearsal`, `profile: standard`;
+- the run used the same dataset and split-manifest hashes as the prepared configuration;
+- the files actually present in the run directory are exactly `result.json` plus
+  the files in `outputs_sha256` (an added or deleted file is refused), and each
+  listed file still matches its SHA-256;
+- the set of `model` values in the tuning records equals `result.json`'s
+  `families`, and every record's `profile` matches `result.json`'s (`standard`
+  for a standard run, `smoke` for a quick run).
 
 ## Protocol
 
@@ -54,7 +74,8 @@ the three merged CSVs, and `result.json` (`stage: "phase4_selection"`).
   development folds. Candidates that raise a convergence warning are excluded;
   the first sampled candidate wins ties.
 - Ablations, per non-dummy family, use the better of the two tuned `location`
-  cases (raw or log1p) and hold its target and tuned parameters fixed. They refit
+  cases (raw or log1p) and hold its target and tuned parameters fixed. The six
+  variants run in up to 6 parallel processes when `--workers > 1`. They refit
   `basic`, `location`, `location_reviews`, `location_availability`, `full`
   without a cap, plus `location` with a 0.99 train-quantile cap. This is an
   approximation: parameters tuned on `location` are reused for the other
@@ -136,31 +157,13 @@ rot45_v_km                     0.283
 No NaN values; Manhattan has the smallest median Times Square distance; the
 nearest-subway median is under 1 km everywhere and largest in Staten Island.
 
-## Time estimate for the standard run (estimate, not a measurement)
+## Time for the standard run
 
-Measured: the quick run (`--workers 4`) took 2,347 s (about 39 minutes). The
-sum of its recorded `fit_seconds` (search plus ablation, per family) was about
-2,130 s, so recorded fit time slightly under-reports wall time (about 10%).
-
-Scaling to standard, using the quick run's `fit_seconds`:
-
-- Search: 20 candidates per search instead of 2, on up to 16 workers, is
-  about 2 waves of candidates per search (ceil(20/16)). The estimate is
-  2 x the quick per-search `fit_seconds`.
-- Random forest: 200 trees instead of 32 is a factor of 6.25 on every random
-  forest fit (searches and ablations). Gradient boosting and XGBoost
-  `n_estimators` are already sampled from their search spaces in the quick
-  run, so they do not scale. Linear models and trees barely change.
-- Ablations run serially in the main process: unchanged except random forest (x6.25).
-
-Per family (seconds, search + ablation): linear models and trees together
-about 330; random forest about 5,640 + 2,660; gradient boosting about 640 + 300;
-XGBoost about 270 + 320. Total about 10,100 s, or 2.8 hours, plus the 10%
-under-report: **roughly 3 hours**, dominated by random forest. Random-forest
-candidates with `max_features` 0.5 or 1.0 and no depth limit will be slower than
-the best-candidate time that `fit_seconds` records, so treat 3 hours as a
-lower-middle figure and plan for up to about 4. Splitting into batches (for
-example random forest on its own) lets teammates run families in parallel.
+An earlier estimate of about 3 hours assumed serial ablations and 16 workers,
+before thread pinning, so it no longer applies. The real standard run is
+executed with `--workers 18` in three batches. Its measured wall-clock times
+will be recorded in this section when it finishes. Measured so far: the linear
+batch (`dummy, ols, ridge, lasso, polynomial_ridge`) took about 9 minutes.
 
 ## Batch, merge and freeze procedure
 
@@ -168,7 +171,9 @@ example random forest on its own) lets teammates run families in parallel.
    (the default). Nobody tunes a family twice; `select` rejects duplicates.
 2. Merging is same-machine only: `select` checks that every source run used the
    same dataset and split-manifest hashes as the prepared configuration, and
-   that no output file changed after its run finished (hash check). The
+   that the run directory holds exactly the recorded output files, none changed
+   after the run finished (hash check), and that `result.json` agrees with the
+   records (families and profile). The
    split-manifest hash depends on local files, so runs from another machine are
    not mergeable. Teammates who want to check results reproduce the runs.
 3. `select` without `--rehearsal` requires all nine families, each exactly once,
