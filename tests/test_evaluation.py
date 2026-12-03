@@ -436,3 +436,25 @@ def test_final_run_fits_all_development_rows_with_the_frozen_configuration(tuned
     other = build_preprocessor("location").fit(development).get_feature_names_out()
     assert list(ridge.estimator_.regressor_.named_steps["preprocess"].get_feature_names_out()) != list(other)
 
+
+def test_rehearsal_fits_only_on_the_rows_outside_fold_zero(tuned_repository, monkeypatch):
+    root, prepared = tuned_repository
+    development, _ = load_development(root, ExperimentConfig.load(Path(prepared), root))
+    fold0, rest = development[development.fold.eq(0)], development[development.fold.ne(0)]
+    seen, real = {}, evaluate_module.evaluate_models
+
+    def spy(directory, config, families, train, heldout, **kwargs):
+        seen.update(train=set(train.id), heldout=set(heldout.id))
+        return real(directory, config, families, train, heldout, **kwargs)
+
+    monkeypatch.setattr(evaluate_module, "evaluate_models", spy)
+    assert evaluate_main(["--config", prepared, "--run-id", "r1", "--rehearsal", "--quick",
+                          "--selection", "artifacts/runs/p4s/selection.json"]) == 0
+    run = root / "artifacts/runs/r1"
+    result = json.loads((run / "result.json").read_text())
+    assert result["training_rows"] == len(rest) and result["heldout_rows"] == len(fold0)
+    assert seen["train"] == set(rest.id) and seen["heldout"] == set(fold0.id)
+    assert not seen["train"] & set(fold0.id)
+    assert set(pd.read_csv(run / "predictions.csv").id) == set(fold0.id)
+    for name in ("dummy", "ridge"):
+        assert joblib.load(run / "models" / f"{name}.joblib").training_rows_ == len(rest)

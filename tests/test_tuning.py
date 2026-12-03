@@ -351,3 +351,27 @@ def test_worker_count_does_not_change_tuning_results_and_threads_are_released(sa
         two = pd.read_csv(root / "artifacts/runs/w2" / name).drop(columns="fit_seconds", errors="ignore")
         pd.testing.assert_frame_equal(one, two, check_exact=True)
 
+
+
+@pytest.mark.parametrize("family", ["ridge", "lasso", "random_forest", "xgboost"])
+@pytest.mark.parametrize("feature_set", ["location", "geo"])
+def test_validation_rows_cannot_influence_a_training_fit(config, development, family, feature_set):
+    """Corrupt every validation-fold value; a model fitted on the other folds must not change."""
+    case = replace(config, model=family, target_transform="log1p", feature_set=feature_set)
+    poisoned = development.copy()
+    held = poisoned.fold.eq(0)
+    poisoned.loc[held, ["price", "minimum_nights"]] = 1e6
+    poisoned.loc[held, ["latitude", "longitude"]] = [40.9, -73.7]
+    poisoned.loc[held, "neighbourhood"] = "POISON"
+    clean_fit = build_model(case, profile="smoke").fit(development[~held], development[~held].price)
+    poisoned_fit = build_model(case, profile="smoke").fit(poisoned[~held], poisoned[~held].price)
+    np.testing.assert_array_equal(clean_fit.predict(development), poisoned_fit.predict(development))
+
+
+def test_cv_scores_ignore_validation_targets_when_fitting(config, development):
+    """Changing only validation prices may change the score, never the predictions behind it."""
+    case = replace(config, model="ridge", target_transform="log1p", feature_set="geo")
+    train, valid = development[development.fold != 0], development[development.fold == 0]
+    model = build_model(case, profile="smoke").fit(train, train.price)
+    shuffled = valid.assign(price=valid.price.to_numpy()[::-1])
+    np.testing.assert_array_equal(model.predict(valid), model.predict(shuffled))
