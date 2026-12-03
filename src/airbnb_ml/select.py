@@ -14,6 +14,9 @@ from airbnb_ml.training.selection import select
 
 MERGED_TABLES = ("tuning_summary.csv", "geography_comparison.csv", "ablation_summary.csv")
 
+# tune.py maps --profile quick to the "smoke" estimator profile and standard to "standard"; records carry the latter.
+RECORD_PROFILE = {"standard": "standard", "quick": "smoke"}
+
 
 def load_tuning_run(source: Path, data_hash: str, split_hash: str, *, rehearsal: bool):
     result = json.loads((source / "result.json").read_text())
@@ -24,13 +27,32 @@ def load_tuning_run(source: Path, data_hash: str, split_hash: str, *, rehearsal:
         raise ValueError(f"{source.name}: quick-profile runs can only be merged with --rehearsal")
     if manifest.get("data_sha256") != data_hash or manifest.get("split_manifest_sha256") != split_hash:
         raise ValueError(f"{source.name}: run used different data or split membership")
+    expected = set(result["outputs_sha256"]) | {"result.json"}
+    present = {p.relative_to(source).as_posix() for p in source.rglob("*") if p.is_file()}
+    if present != expected:
+        raise ValueError(f"{source.name}: files do not match the recorded outputs "
+                         f"(unexpected: {sorted(present - expected)}, missing: {sorted(expected - present)})")
     for name, digest in result["outputs_sha256"].items():
         if sha256(source / name) != digest:
             raise ValueError(f"{source.name}: {name} changed after the run completed")
     records = [json.loads(p.read_text()) for p in sorted((source / "tuning").glob("*.json"))]
     for path in sorted((source / "ablation").glob("*.json")):
         records += json.loads(path.read_text())
-    return result["families"], records
+    expected_profile = RECORD_PROFILE[result.get("profile")]
+    if any(r.get("profile") != expected_profile for r in records):
+        raise ValueError(f"{source.name}: record profiles disagree with result.json profile {result.get('profile')!r}")
+    found = {r["model"] for r in records}
+    if found != set(result["families"]):
+        raise ValueError(f"{source.name}: result.json families {sorted(result['families'])} "
+                         f"disagree with the records' families {sorted(found)}")
+    return [f for f in result["families"] if f in found], records
+
+
+def check_families(families, *, require_all: bool):
+    if len(families) != len(set(families)):
+        raise ValueError("A model family appears in more than one tuning run")
+    if require_all and set(families) != set(MODEL_ORDER):
+        raise ValueError(f"Missing families: {sorted(set(MODEL_ORDER) - set(families))}")
 
 
 def main(argv=None):
@@ -51,10 +73,7 @@ def main(argv=None):
             run_families, run_records = load_tuning_run(runs / run, data_hash, split_hash, rehearsal=args.rehearsal)
             families += run_families
             records += run_records
-        if len(families) != len(set(families)):
-            raise ValueError("A model family appears in more than one tuning run")
-        if not args.rehearsal and set(families) != set(MODEL_ORDER):
-            raise ValueError(f"Missing families: {sorted(set(MODEL_ORDER) - set(families))}")
+        check_families(families, require_all=not args.rehearsal)
         selection = select(records)
         directory = initialize_run(root, config, args.run_id, stage="phase4_selection")
     except (ValueError, OSError, KeyError) as exc:

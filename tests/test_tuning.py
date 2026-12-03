@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from airbnb_ml.config import MODELS
-from airbnb_ml.models.registry import build_model
+from airbnb_ml.models.registry import MODEL_ORDER, build_model
 from airbnb_ml.prepare import main as prepare_main
 from airbnb_ml.select import main as select_main
 from airbnb_ml.tune import main as tune_main
@@ -231,5 +231,68 @@ def test_select_rejects_a_tampered_source_run(saved_repository, monkeypatch):
     assert tune_main(["--config", prepared, "--profile", "quick", "--run-id", "p4", "--families", "dummy"]) == 0
     record = root / "artifacts/runs/p4/tuning/dummy__raw__location__none.json"
     record.write_text(record.read_text().replace('"mean_mae"', '"mean_mae" '))
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as stop:
         select_main(["--config", prepared, "--runs", "p4", "--run-id", "s", "--rehearsal"])
+    assert stop.value.code == 2
+
+
+@pytest.fixture
+def quick_dummy_run(saved_repository, monkeypatch):
+    root, _, _ = saved_repository
+    monkeypatch.chdir(root)
+    assert prepare_main(["--config", "configs/default.json", "--run-id", "p1"]) == 0
+    prepared = "artifacts/runs/p1/prepared_config.json"
+    assert tune_main(["--config", prepared, "--profile", "quick", "--run-id", "p4", "--families", "dummy"]) == 0
+    return root, prepared, root / "artifacts/runs/p4"
+
+
+def edit_result(run, **changes):
+    path = run / "result.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), **changes}))
+
+
+def refused(prepared, *extra):
+    with pytest.raises(SystemExit) as stop:
+        select_main(["--config", prepared, "--runs", "p4", "--run-id", "s", *extra])
+    assert stop.value.code == 2
+
+
+def test_select_rejects_a_file_added_to_the_run_afterwards(quick_dummy_run, capsys):
+    root, prepared, run = quick_dummy_run
+    record = run / "tuning/dummy__raw__location__none.json"
+    (run / "tuning/extra__raw__location__none.json").write_text(record.read_text())
+    refused(prepared, "--rehearsal")
+    assert "extra__raw__location__none.json" in capsys.readouterr().err
+    assert not (root / "artifacts/runs/s").exists()
+
+
+def test_select_rejects_a_missing_output_file(quick_dummy_run, capsys):
+    _, prepared, run = quick_dummy_run
+    (run / "environment.json").unlink()
+    refused(prepared, "--rehearsal")
+
+
+def test_select_rejects_a_profile_that_disagrees_with_the_records(quick_dummy_run, capsys):
+    _, prepared, run = quick_dummy_run
+    edit_result(run, profile="standard")                  # the records say smoke
+    refused(prepared)
+    assert "profile" in capsys.readouterr().err
+
+
+def test_select_rejects_families_that_disagree_with_the_records(quick_dummy_run, capsys):
+    _, prepared, run = quick_dummy_run
+    edit_result(run, families=["dummy", "ridge"])
+    refused(prepared, "--rehearsal")
+    assert "famil" in capsys.readouterr().err
+
+
+def test_family_coverage_requires_each_of_the_nine_exactly_once():
+    from airbnb_ml.select import check_families
+    check_families(list(MODEL_ORDER), require_all=True)
+    check_families(["ridge", "dummy"], require_all=False)
+    with pytest.raises(ValueError, match="Missing families.*xgboost"):
+        check_families([f for f in MODEL_ORDER if f != "xgboost"], require_all=True)
+    with pytest.raises(ValueError, match="more than one"):
+        check_families([*MODEL_ORDER, "ridge"], require_all=True)
+    with pytest.raises(ValueError, match="more than one"):
+        check_families(["ridge", "ridge"], require_all=False)
