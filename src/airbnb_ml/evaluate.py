@@ -23,6 +23,28 @@ from airbnb_ml.training.search import PARAM_PREFIX
 from airbnb_ml.visualization.results import write_result_figures
 
 
+REQUIRED_ENTRY_KEYS = ("feature_set", "target_transform", "outlier_policy", "outlier_quantile", "params", "mean_mae")
+
+
+def validate_families(selection):
+    """Refuse a malformed selection before any run directory exists or the test partition is read."""
+    families = selection.get("families") if isinstance(selection, dict) else None
+    if not isinstance(families, dict) or not families:
+        raise ValueError("Selection has no model families")
+    unknown = sorted(set(families) - set(MODEL_ORDER))
+    if unknown:
+        raise ValueError(f"Selection names unknown model families: {unknown}")
+    for family, entry in families.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f"Selection entry for {family} must be an object")
+        missing = [key for key in REQUIRED_ENTRY_KEYS if key not in entry]
+        if missing:
+            raise ValueError(f"Selection entry for {family} is missing {missing}")
+        if not isinstance(entry["params"], dict):
+            raise ValueError(f"Selection entry for {family} has params that are not an object")
+    return families
+
+
 def evaluate_models(directory, config, families, train, heldout, *, profile, repeats):
     """Fit each frozen configuration on `train`, score on `heldout`, and write every analysis output."""
     (directory / "models").mkdir()
@@ -91,14 +113,16 @@ def main(argv=None):
         config = ExperimentConfig.load(args.config, root)
         if args.rehearsal:
             selection = json.loads(project_path(root, args.selection.as_posix()).read_text())
+            validate_families(selection)
         else:
             selection = load_frozen_selection(root)
+            validate_families(selection)
             done = final_evaluation_done(root, config.output_dir)
             if done:
                 raise ValueError(f"The held-out partition was already evaluated ({done}); it is evaluated once")
         development, inputs = load_development(root, config)
         directory = initialize_run(root, config, args.run_id, stage=stage)
-    except (ValueError, OSError, KeyError) as exc:
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.exit(2, f"Evaluation could not start: {exc}\n")
     print(f"Run directory: {directory.relative_to(root)}", flush=True)
     try:

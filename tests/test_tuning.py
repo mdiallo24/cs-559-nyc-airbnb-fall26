@@ -1,6 +1,7 @@
 """Search spaces, fold-exact CV, determinism, convergence handling, selection, CLIs."""
 
 from dataclasses import replace
+import hashlib
 import json
 
 import numpy as np
@@ -268,9 +269,12 @@ def test_select_rejects_a_file_added_to_the_run_afterwards(quick_dummy_run, caps
 
 
 def test_select_rejects_a_missing_output_file(quick_dummy_run, capsys):
-    _, prepared, run = quick_dummy_run
+    root, prepared, run = quick_dummy_run
     (run / "environment.json").unlink()
     refused(prepared, "--rehearsal")
+    error = capsys.readouterr().err
+    assert "missing: ['environment.json']" in error
+    assert not (root / "artifacts/runs/s").exists()
 
 
 def test_select_rejects_a_profile_that_disagrees_with_the_records(quick_dummy_run, capsys):
@@ -278,6 +282,34 @@ def test_select_rejects_a_profile_that_disagrees_with_the_records(quick_dummy_ru
     edit_result(run, profile="standard")                  # the records say smoke
     refused(prepared)
     assert "profile" in capsys.readouterr().err
+
+
+def test_select_rejects_a_quick_result_whose_records_say_standard(quick_dummy_run, capsys):
+    _, prepared, run = quick_dummy_run                    # result.json says quick (smoke records); make records standard
+    for path in (run / "tuning").glob("*.json"):
+        path.write_text(path.read_text().replace('"profile": "smoke"', '"profile": "standard"'))
+    result = json.loads((run / "result.json").read_text())
+    for path in (run / "tuning").glob("*.json"):
+        result["outputs_sha256"][f"tuning/{path.name}"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (run / "result.json").write_text(json.dumps(result))
+    refused(prepared, "--rehearsal")
+    assert "record profiles disagree" in capsys.readouterr().err
+
+
+def test_select_rejects_an_unknown_result_profile(quick_dummy_run, capsys):
+    _, prepared, run = quick_dummy_run
+    edit_result(run, profile="turbo")
+    refused(prepared, "--rehearsal")
+    error = capsys.readouterr().err
+    assert "turbo" in error and "quick" in error and "standard" in error
+
+
+def test_select_rejects_a_record_family_missing_from_result_families(quick_dummy_run, capsys):
+    _, prepared, run = quick_dummy_run
+    edit_result(run, families=[])                         # the records still hold dummy
+    refused(prepared, "--rehearsal")
+    error = capsys.readouterr().err
+    assert "disagree with the records' families ['dummy']" in error
 
 
 def test_select_rejects_families_that_disagree_with_the_records(quick_dummy_run, capsys):
@@ -297,6 +329,10 @@ def test_family_coverage_requires_each_of_the_nine_exactly_once():
         check_families([*MODEL_ORDER, "ridge"], require_all=True)
     with pytest.raises(ValueError, match="more than one"):
         check_families(["ridge", "ridge"], require_all=False)
+    with pytest.raises(ValueError, match="Unexpected families.*gradient_boost"):
+        check_families(["ridge", "gradient_boost"], require_all=False)
+    with pytest.raises(ValueError, match="Unexpected families.*gradient_boost"):
+        check_families([*MODEL_ORDER, "gradient_boost"], require_all=True)
 
 
 def test_worker_count_does_not_change_tuning_results_and_threads_are_released(saved_repository, monkeypatch):
@@ -314,3 +350,4 @@ def test_worker_count_does_not_change_tuning_results_and_threads_are_released(sa
         one = pd.read_csv(root / "artifacts/runs/w1" / name).drop(columns="fit_seconds", errors="ignore")
         two = pd.read_csv(root / "artifacts/runs/w2" / name).drop(columns="fit_seconds", errors="ignore")
         pd.testing.assert_frame_equal(one, two, check_exact=True)
+

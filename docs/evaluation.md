@@ -38,6 +38,9 @@ directory:
 - `reports/phase4/selection.json` exists, hashes to `outputs_sha256["selection.json"]` in that result,
   has `freezable: true`, and its `families` equal the frozen file's. Editing the recorded selection
   after the run is therefore detected.
+- Every family entry (frozen or, in a rehearsal, selected) names a known model family and has `feature_set`,
+  `target_transform`, `outlier_policy`, `outlier_quantile`, `params` and `mean_mae`; a malformed entry stops the
+  run with exit code 2 before any run directory is created or the test partition is read.
 - No final evaluation exists yet: no run under the output directory with stage
   `phase5_final_evaluation` that contains `result.json`, `metrics.csv` or `predictions.csv`, and no
   committed `reports/phase5/result.json`. An unreadable run manifest stops the run with a clear error.

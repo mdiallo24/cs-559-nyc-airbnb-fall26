@@ -3,19 +3,25 @@
 from dataclasses import replace
 import hashlib
 import json
+from pathlib import Path
+import re
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
 
 import airbnb_ml.evaluate as evaluate_module
+from airbnb_ml.config import ExperimentConfig
 from airbnb_ml.evaluate import main as evaluate_main
 from airbnb_ml.evaluation.errors import add_price_band, grouped_errors
 from airbnb_ml.evaluation.interpret import linear_coefficients, raw_permutation_importance
 from airbnb_ml.evaluation.metrics import bootstrap_mae_ci, paired_mae_difference, regression_metrics
-from airbnb_ml.features.definitions import get_feature_set
+from airbnb_ml.features.definitions import LINEAR_MODELS, get_feature_set
 from airbnb_ml.models.registry import build_model
 from airbnb_ml.prepare import main as prepare_main
+from airbnb_ml.preprocessing.pipelines import build_preprocessor
+from airbnb_ml.preprocessing.development import load_development
 from airbnb_ml.preprocessing.heldout import final_evaluation_done, load_frozen_selection
 from airbnb_ml.select import main as select_main
 from airbnb_ml.tune import main as tune_main
@@ -29,14 +35,14 @@ def write(path, payload):
     path.write_text(json.dumps(payload))
 
 
-def freeze(root, recorded, *, evidence_families=None, evidence_freezable=True, status="passed",
-           stage="phase4_selection", **overrides):
+def freeze(root, recorded, *, evidence_families=None, selection_freezable=True, result_freezable=True,
+           status="passed", stage="phase4_selection", **overrides):
     """Create consistent committed-style Phase 4 evidence and an approved frozen selection."""
     selection = root / "reports/phase4/selection.json"
     write(selection, {"families": recorded if evidence_families is None else evidence_families,
-                      "freezable": evidence_freezable})
+                      "freezable": selection_freezable})
     write(root / "reports/phase4/result.json", {
-        "status": status, "stage": stage, "freezable": evidence_freezable,
+        "status": status, "stage": stage, "freezable": result_freezable,
         "outputs_sha256": {"selection.json": hashlib.sha256(selection.read_bytes()).hexdigest()}})
     digest = hashlib.sha256((root / "reports/phase4/result.json").read_bytes()).hexdigest()
     frozen = {"families": recorded, "freezable": True, "team_approved": True, "phase4_result_sha256": digest}
@@ -52,19 +58,21 @@ def test_frozen_selection_accepts_an_approved_matching_record(tmp_path):
     assert "ridge" in load_frozen_selection(tmp_path)["families"]
 
 
-@pytest.mark.parametrize("overrides", [
-    {"team_approved": False}, {"freezable": False}, {"phase4_result_sha256": "0" * 64},
-    {"families": {"ridge": {"params": {"alpha": 999.0}}}},       # edited after approval
+@pytest.mark.parametrize("overrides, message", [
+    ({"team_approved": False}, "not team-approved"),
+    ({"freezable": False}, "not marked freezable"),
+    ({"phase4_result_sha256": "0" * 64}, "result.json does not match the frozen selection"),
+    ({"families": {"ridge": {"params": {"alpha": 999.0}}}}, "Frozen configurations differ"),   # edited after approval
 ])
-def test_frozen_selection_gates(tmp_path, overrides):
+def test_frozen_selection_gates(tmp_path, overrides, message):
     freeze(tmp_path, RIDGE, **overrides)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         load_frozen_selection(tmp_path)
 
 
 def test_frozen_selection_rejects_empty_families(tmp_path):
     freeze(tmp_path, {})
-    with pytest.raises(ValueError, match="families"):
+    with pytest.raises(ValueError, match="no model families"):
         load_frozen_selection(tmp_path)
 
 
@@ -81,14 +89,14 @@ def test_frozen_selection_rejects_missing_families(tmp_path):
     frozen = json.loads((tmp_path / "configs/frozen-selection.json").read_text())
     frozen["phase4_result_sha256"] = hashlib.sha256((tmp_path / "reports/phase4/result.json").read_bytes()).hexdigest()
     write(tmp_path / "configs/frozen-selection.json", frozen)
-    with pytest.raises(ValueError, match="families"):
+    with pytest.raises(ValueError, match="no model families"):
         load_frozen_selection(tmp_path)
 
 
 def test_frozen_selection_needs_the_recorded_selection_file(tmp_path):
     freeze(tmp_path, RIDGE)
     (tmp_path / "reports/phase4/selection.json").unlink()
-    with pytest.raises(ValueError, match="selection.json"):
+    with pytest.raises(ValueError, match="selection.json is missing"):
         load_frozen_selection(tmp_path)
 
 
@@ -98,20 +106,64 @@ def test_frozen_selection_detects_an_edited_recorded_selection(tmp_path):
     write(tmp_path / "reports/phase4/selection.json", {"families": edited, "freezable": True})
     frozen = json.loads((tmp_path / "configs/frozen-selection.json").read_text())
     write(tmp_path / "configs/frozen-selection.json", {**frozen, "families": edited})
-    with pytest.raises(ValueError, match="selection.json"):
+    with pytest.raises(ValueError, match="selection.json does not match the recorded Phase 4 result"):
         load_frozen_selection(tmp_path)
 
 
-def test_frozen_selection_needs_freezable_evidence_not_just_a_freezable_flag(tmp_path):
-    freeze(tmp_path, RIDGE, evidence_freezable=False)             # frozen file still claims freezable
-    with pytest.raises(ValueError, match="freezable"):
+@pytest.mark.parametrize("knobs, message", [
+    ({"selection_freezable": False}, "selection.json is not freezable"),     # result.json says True
+    ({"result_freezable": False}, "result.json is not freezable"),           # selection.json says True
+])
+def test_frozen_selection_needs_freezable_evidence_not_just_a_freezable_flag(tmp_path, knobs, message):
+    freeze(tmp_path, RIDGE, **knobs)                              # frozen file still claims freezable
+    with pytest.raises(ValueError, match=message):
         load_frozen_selection(tmp_path)
 
 
-@pytest.mark.parametrize("evidence", [{"status": "failed"}, {"stage": "phase4_tuning"}])
-def test_frozen_selection_needs_a_passed_phase4_result(tmp_path, evidence):
+@pytest.mark.parametrize("evidence, message", [
+    ({"status": "failed"}, "status is not 'passed'"), ({"stage": "phase4_tuning"}, "stage is not 'phase4_selection'")])
+def test_frozen_selection_needs_a_passed_phase4_result(tmp_path, evidence, message):
     freeze(tmp_path, RIDGE, **evidence)
-    with pytest.raises(ValueError, match="Phase 4"):
+    with pytest.raises(ValueError, match=message):
+        load_frozen_selection(tmp_path)
+
+
+def test_frozen_selection_needs_the_frozen_file(tmp_path):
+    with pytest.raises(ValueError, match="frozen-selection.json is missing"):
+        load_frozen_selection(tmp_path)
+
+
+def test_frozen_selection_needs_the_phase4_result_file(tmp_path):
+    freeze(tmp_path, RIDGE)
+    (tmp_path / "reports/phase4/result.json").unlink()
+    with pytest.raises(ValueError, match="result.json is missing"):
+        load_frozen_selection(tmp_path)
+
+
+@pytest.mark.parametrize("target", ["frozen", "result"])
+def test_frozen_selection_rejects_files_that_are_not_json_objects(tmp_path, target):
+    freeze(tmp_path, RIDGE)
+    if target == "frozen":
+        path = tmp_path / "configs/frozen-selection.json"
+    else:                                                          # keep the digest consistent so the shape check is reached
+        path = tmp_path / "reports/phase4/result.json"
+    path.write_text("[1, 2]")
+    if target == "result":
+        frozen = json.loads((tmp_path / "configs/frozen-selection.json").read_text())
+        frozen["phase4_result_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        write(tmp_path / "configs/frozen-selection.json", frozen)
+    with pytest.raises(ValueError, match="must hold a JSON object"):
+        load_frozen_selection(tmp_path)
+
+
+def test_frozen_selection_rejects_outputs_sha256_that_is_not_an_object(tmp_path):
+    freeze(tmp_path, RIDGE)
+    result_path = tmp_path / "reports/phase4/result.json"
+    write(result_path, {**json.loads(result_path.read_text()), "outputs_sha256": ["selection.json"]})
+    frozen = json.loads((tmp_path / "configs/frozen-selection.json").read_text())
+    write(tmp_path / "configs/frozen-selection.json",
+          {**frozen, "phase4_result_sha256": hashlib.sha256(result_path.read_bytes()).hexdigest()})
+    with pytest.raises(ValueError, match="outputs_sha256 must be an object"):
         load_frozen_selection(tmp_path)
 
 
@@ -137,6 +189,22 @@ def test_final_evaluation_done_rejects_a_corrupt_manifest(tmp_path):
     (tmp_path / "artifacts/runs/bad").mkdir(parents=True)
     (tmp_path / "artifacts/runs/bad/manifest.json").write_text("{not json")
     with pytest.raises(ValueError, match="bad") as error:
+        final_evaluation_done(tmp_path, "artifacts/runs")
+    assert type(error.value) is ValueError
+
+
+def test_final_evaluation_done_rejects_a_manifest_that_is_not_an_object(tmp_path):
+    (tmp_path / "artifacts/runs/listy").mkdir(parents=True)
+    (tmp_path / "artifacts/runs/listy/manifest.json").write_text("[1]")
+    with pytest.raises(ValueError, match="listy") as error:
+        final_evaluation_done(tmp_path, "artifacts/runs")
+    assert type(error.value) is ValueError
+
+
+def test_final_evaluation_done_rejects_a_manifest_that_is_not_utf8(tmp_path):
+    (tmp_path / "artifacts/runs/latin").mkdir(parents=True)
+    (tmp_path / "artifacts/runs/latin/manifest.json").write_bytes(b'{"stage": "caf\xe9"}')
+    with pytest.raises(ValueError, match="latin") as error:
         final_evaluation_done(tmp_path, "artifacts/runs")
     assert type(error.value) is ValueError
 
@@ -281,3 +349,90 @@ def test_rehearsal_flags_cannot_be_mixed_into_a_final_run(tuned_repository):
         with pytest.raises(SystemExit) as stop:
             evaluate_main(["--config", prepared, *bad])
         assert stop.value.code == 2
+
+
+def run_dirs(root):
+    return sorted(p.name for p in (root / "artifacts/runs").iterdir())
+
+
+def tamper(entries, kind):
+    entries = json.loads(json.dumps(entries))
+    if kind == "missing_params":
+        del entries["ridge"]["params"]
+    elif kind == "missing_feature_set":
+        del entries["ridge"]["feature_set"]
+    elif kind == "unknown_family":
+        entries["not_a_model"] = entries["ridge"]
+    elif kind == "entry_not_object":
+        entries["ridge"] = "alpha=1"
+    return entries
+
+
+MALFORMED = [("missing_params", "ridge is missing.*params"), ("missing_feature_set", "ridge is missing.*feature_set"),
+             ("unknown_family", "unknown model families.*not_a_model"), ("entry_not_object", "ridge must be an object")]
+
+
+@pytest.mark.parametrize("kind, message", MALFORMED)
+def test_rehearsal_refuses_a_malformed_selection_before_creating_a_run(tuned_repository, capsys, kind, message):
+    root, prepared = tuned_repository
+    before = run_dirs(root)
+    selection = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())
+    selection["families"] = tamper(selection["families"], kind)
+    write(root / "bad-selection.json", selection)
+    with pytest.raises(SystemExit) as stop:
+        evaluate_main(["--config", prepared, "--run-id", "bad", "--rehearsal", "--quick",
+                       "--selection", "bad-selection.json"])
+    assert stop.value.code == 2
+    assert re.search(message, capsys.readouterr().err)
+    assert run_dirs(root) == before
+
+
+@pytest.mark.parametrize("kind, message", MALFORMED)
+def test_final_run_refuses_a_malformed_frozen_selection_before_the_test_set_is_read(
+        tuned_repository, monkeypatch, capsys, kind, message):
+    root, prepared = tuned_repository
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("The held-out partition was opened")
+
+    monkeypatch.setattr(evaluate_module, "load_test", forbidden)
+    families = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())["families"]
+    freeze(root, tamper(families, kind))                          # internally consistent, so only the shape is wrong
+    before = run_dirs(root)
+    with pytest.raises(SystemExit) as stop:
+        evaluate_main(["--config", prepared, "--run-id", "bad"])
+    assert stop.value.code == 2
+    assert re.search(message, capsys.readouterr().err)
+    assert run_dirs(root) == before
+
+
+def test_final_run_fits_all_development_rows_with_the_frozen_configuration(tuned_repository, monkeypatch):
+    root, prepared = tuned_repository
+    families = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())["families"]
+    families["ridge"] = {**families["ridge"], "params": {"alpha": 123.0}, "feature_set": "geo",
+                         "target_transform": "raw"}               # distinctive values the run must honour
+    freeze(root, families)
+    profiles, real = [], evaluate_module.build_model
+    monkeypatch.setattr(evaluate_module, "build_model",
+                        lambda case, *, profile: profiles.append(profile) or real(case, profile=profile))
+    assert evaluate_main(["--config", prepared, "--run-id", "f1"]) == 0
+    run = root / "artifacts/runs/f1"
+    assert profiles == ["standard"] * len(families)
+    config = ExperimentConfig.load(Path(prepared), root)
+    development, _ = load_development(root, config)
+    result = json.loads((run / "result.json").read_text())
+    assert result["training_rows"] == len(development) and result["heldout_rows"] > 0
+    metrics = pd.read_csv(run / "metrics.csv").set_index("model")
+    for family, entry in families.items():
+        fitted = joblib.load(run / "models" / f"{family}.joblib")
+        assert fitted.training_rows_ == len(development)           # every development row, no fold held out
+        assert fitted.target_transform == entry["target_transform"] == metrics.loc[family, "target_transform"]
+        assert metrics.loc[family, "feature_set"] == entry["feature_set"]
+        used = fitted.estimator_.regressor_.named_steps["preprocess"].get_feature_names_out()
+        expected = build_preprocessor(entry["feature_set"], scale_numeric=family in LINEAR_MODELS).fit(development)
+        assert list(used) == list(expected.get_feature_names_out())
+    ridge = joblib.load(run / "models/ridge.joblib")
+    assert ridge.estimator_.regressor_.named_steps["model"].alpha == 123.0
+    other = build_preprocessor("location").fit(development).get_feature_names_out()
+    assert list(ridge.estimator_.regressor_.named_steps["preprocess"].get_feature_names_out()) != list(other)
+

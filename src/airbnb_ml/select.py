@@ -38,7 +38,10 @@ def load_tuning_run(source: Path, data_hash: str, split_hash: str, *, rehearsal:
     records = [json.loads(p.read_text()) for p in sorted((source / "tuning").glob("*.json"))]
     for path in sorted((source / "ablation").glob("*.json")):
         records += json.loads(path.read_text())
-    expected_profile = RECORD_PROFILE[result.get("profile")]
+    if not isinstance(result.get("profile"), str) or result["profile"] not in RECORD_PROFILE:
+        raise ValueError(f"{source.name}: unknown profile {result.get('profile')!r} in result.json; "
+                         f"allowed: {sorted(RECORD_PROFILE)}")
+    expected_profile = RECORD_PROFILE[result["profile"]]
     if any(r.get("profile") != expected_profile for r in records):
         raise ValueError(f"{source.name}: record profiles disagree with result.json profile {result.get('profile')!r}")
     found = {r["model"] for r in records}
@@ -51,6 +54,9 @@ def load_tuning_run(source: Path, data_hash: str, split_hash: str, *, rehearsal:
 def check_families(families, *, require_all: bool):
     if len(families) != len(set(families)):
         raise ValueError("A model family appears in more than one tuning run")
+    unexpected = sorted(set(families) - set(MODEL_ORDER))
+    if unexpected:
+        raise ValueError(f"Unexpected families: {unexpected}")
     if require_all and set(families) != set(MODEL_ORDER):
         raise ValueError(f"Missing families: {sorted(set(MODEL_ORDER) - set(families))}")
 
