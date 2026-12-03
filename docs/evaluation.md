@@ -1,0 +1,79 @@
+# Phase 5 evaluation
+
+`airbnb_ml.evaluate` scores the frozen Phase 4 model configurations. It has two modes that share all
+analysis code: a rehearsal on a development fold, and the single final evaluation on the held-out test
+partition. Always run it from the repository root.
+
+## Commands
+
+Rehearsal (never opens the test partition; repeatable):
+
+```
+python -m airbnb_ml.evaluate --config artifacts/runs/<phase1>/prepared_config.json \
+    --rehearsal --selection artifacts/runs/<selection run>/selection.json [--quick] [--run-id ID]
+```
+
+It fits each family on development folds 1-4 and scores on fold 0. `--quick` uses the small `smoke`
+estimators and fewer permutation repeats; use it only to check that the pipeline runs. Stage:
+`phase5_rehearsal`. Rehearsal runs never count as the final evaluation.
+
+Final evaluation (once):
+
+```
+python -m airbnb_ml.evaluate --config artifacts/runs/<phase1>/prepared_config.json [--run-id ID]
+```
+
+It fits each frozen family on all development rows with the `standard` profile and scores on the test
+partition. Stage: `phase5_final_evaluation`. `--rehearsal`, `--selection` and `--quick` are rejected
+here (exit code 2).
+
+## Gate rules for the final run
+
+The final run starts only if all of these hold; otherwise it exits with code 2 before creating a run
+directory:
+
+- `configs/frozen-selection.json` is `team_approved` and `freezable`, and has a non-empty `families` map.
+- `reports/phase4/result.json` hashes to the frozen file's `phase4_result_sha256`, has status `passed`,
+  stage `phase4_selection` and `freezable: true`.
+- `reports/phase4/selection.json` exists, hashes to `outputs_sha256["selection.json"]` in that result,
+  has `freezable: true`, and its `families` equal the frozen file's. Editing the recorded selection
+  after the run is therefore detected.
+- No final evaluation exists yet: no run under the output directory with stage
+  `phase5_final_evaluation` that contains `result.json`, `metrics.csv` or `predictions.csv`, and no
+  committed `reports/phase5/result.json`. An unreadable run manifest stops the run with a clear error.
+- The test partition matches the passed Phase 1 record (hash and row count), checked by `load_test`.
+
+### Crashed final runs
+
+A final run writes `metrics.csv` only after every model is fitted and scored. A run that crashed
+before that point (only a manifest, `failure.json` or models) produced no results, so it does not
+count and may be retried; any such retry must be disclosed in the report. A run that crashed after
+writing `metrics.csv` or `predictions.csv` has already produced test-set results, so it counts as
+the final evaluation and blocks further runs.
+
+## Outputs
+
+Both modes write to the run directory: `metrics.csv` (MAE, RMSE, median AE, R2, bootstrap MAE
+interval, fit time, cross-validated MAE and the frozen choices), `paired_differences.csv` (bootstrap
+MAE differences against the dummy baseline and the best model), `errors_by_neighbourhood_group.csv`,
+`errors_by_room_type.csv`, `errors_by_price_band.csv` (best model), `importance_<family>.csv` (best
+model and best linear model), `coefficients_<family>.csv` (linear models), `predictions.csv`,
+`models/<family>.joblib`, `figures/*.png` and `result.json` (with SHA-256 hashes of all outputs).
+A failure writes `failure.json` instead of `result.json`.
+
+## Interpretation caveats
+
+- Coefficients and permutation importances describe associations in this data, not causes.
+- Permutation importance is computed on raw input columns on the scored partition; correlated columns
+  share importance, so a low value does not mean a feature is unrelated to price.
+- Linear coefficients are on the preprocessed (encoded, scaled) feature space and the transformed target.
+- Price-band errors use fixed bands `[0,50)`, `[50,100)`, `[100,200)`, `[200,500)`, `500+` by actual price.
+- Bootstrap intervals resample test listings and treat them as independent.
+
+## Limitations
+
+- The test partition was previously evaluated (`test_set_status`: `previously_evaluated`), so the final
+  numbers are not a fresh untouched estimate and the report must say so.
+- 2,144 hosts appear in both development and test data. Listings of the same host are correlated, so
+  test error may be optimistic relative to unseen hosts.
+- The rehearsal score on development fold 0 is a pipeline check, not an accuracy estimate.

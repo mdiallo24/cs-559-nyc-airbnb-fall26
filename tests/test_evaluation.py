@@ -8,12 +8,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import airbnb_ml.evaluate as evaluate_module
+from airbnb_ml.evaluate import main as evaluate_main
 from airbnb_ml.evaluation.errors import add_price_band, grouped_errors
 from airbnb_ml.evaluation.interpret import linear_coefficients, raw_permutation_importance
 from airbnb_ml.evaluation.metrics import bootstrap_mae_ci, paired_mae_difference, regression_metrics
 from airbnb_ml.features.definitions import get_feature_set
 from airbnb_ml.models.registry import build_model
+from airbnb_ml.prepare import main as prepare_main
 from airbnb_ml.preprocessing.heldout import final_evaluation_done, load_frozen_selection
+from airbnb_ml.select import main as select_main
+from airbnb_ml.tune import main as tune_main
 from airbnb_ml.visualization.results import write_result_figures
 
 from test_data_preparation import raw_frame, saved_repository  # noqa: F401
@@ -213,3 +218,66 @@ def test_result_figures_are_written(tmp_path):
     assert paths == ["figures/predicted_vs_actual.png", "figures/residuals_by_borough.png",
                      "figures/mae_by_room_type.png", "figures/permutation_importance.png"]
     assert all((tmp_path / p).stat().st_size > 1000 for p in paths)
+
+
+@pytest.fixture
+def tuned_repository(saved_repository, monkeypatch):
+    root, _, _ = saved_repository
+    monkeypatch.chdir(root)
+    assert prepare_main(["--config", "configs/default.json", "--run-id", "p1"]) == 0
+    prepared = "artifacts/runs/p1/prepared_config.json"
+    assert tune_main(["--config", prepared, "--profile", "quick", "--run-id", "p4", "--families", "dummy", "ridge"]) == 0
+    assert select_main(["--config", prepared, "--runs", "p4", "--run-id", "p4s", "--rehearsal"]) == 0
+    return root, prepared
+
+
+def test_rehearsal_runs_the_whole_pipeline_without_the_test_partition(tuned_repository, monkeypatch):
+    root, prepared = tuned_repository
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Rehearsal opened the held-out partition")
+
+    monkeypatch.setattr(evaluate_module, "load_test", forbidden)
+    assert evaluate_main(["--config", prepared, "--run-id", "r1", "--rehearsal", "--quick",
+                          "--selection", "artifacts/runs/p4s/selection.json"]) == 0
+    run = root / "artifacts/runs/r1"
+    result = json.loads((run / "result.json").read_text())
+    assert result["stage"] == "phase5_rehearsal" and result["heldout"] == "development fold 0"
+    metrics = pd.read_csv(run / "metrics.csv")
+    assert set(metrics.model) == {"dummy", "ridge"} and np.isfinite(metrics.mae).all()
+    assert (metrics.mae_ci_low <= metrics.mae).all() and (metrics.mae <= metrics.mae_ci_high).all()
+    for name in ("paired_differences.csv", "errors_by_room_type.csv", "errors_by_price_band.csv",
+                 "predictions.csv", "models/ridge.joblib", "figures/predicted_vs_actual.png"):
+        assert (run / name).exists(), name
+    # Rehearsals never count as the final evaluation and can be repeated.
+    assert evaluate_main(["--config", prepared, "--run-id", "r2", "--rehearsal", "--quick",
+                          "--selection", "artifacts/runs/p4s/selection.json"]) == 0
+
+
+def test_final_evaluation_needs_an_approved_selection_and_runs_once(tuned_repository):
+    root, prepared = tuned_repository
+    with pytest.raises(SystemExit) as stop:                       # nothing frozen yet
+        evaluate_main(["--config", prepared, "--run-id", "f0"])
+    assert stop.value.code == 2 and not (root / "artifacts/runs/f0").exists()
+
+    families = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())["families"]
+    freeze(root, families)
+    assert evaluate_main(["--config", prepared, "--run-id", "f1"]) == 0
+    result = json.loads((root / "artifacts/runs/f1/result.json").read_text())
+    assert result["stage"] == "phase5_final_evaluation" and result["heldout"] == "test partition"
+    assert result["test_set_status"] == "previously_evaluated"
+    predictions = pd.read_csv(root / "artifacts/runs/f1/predictions.csv")
+    test_ids = set(pd.read_csv(root / "artifacts/runs/p1/data/splits/test.csv").id)
+    assert set(predictions.id) == test_ids
+
+    with pytest.raises(SystemExit) as again:                      # single shot
+        evaluate_main(["--config", prepared, "--run-id", "f2"])
+    assert again.value.code == 2
+
+
+def test_rehearsal_flags_cannot_be_mixed_into_a_final_run(tuned_repository):
+    _, prepared = tuned_repository
+    for bad in (["--quick"], ["--selection", "artifacts/runs/p4s/selection.json"], ["--rehearsal"]):
+        with pytest.raises(SystemExit) as stop:
+            evaluate_main(["--config", prepared, *bad])
+        assert stop.value.code == 2
