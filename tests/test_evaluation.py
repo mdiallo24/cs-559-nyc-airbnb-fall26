@@ -458,3 +458,36 @@ def test_rehearsal_fits_only_on_the_rows_outside_fold_zero(tuned_repository, mon
     assert set(pd.read_csv(run / "predictions.csv").id) == set(fold0.id)
     for name in ("dummy", "ridge"):
         assert joblib.load(run / "models" / f"{name}.joblib").training_rows_ == len(rest)
+
+
+def test_in_depth_analysis_follows_the_cross_validation_choice_not_the_heldout_leader(tuned_repository, monkeypatch):
+    root, prepared = tuned_repository
+    selection = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())
+    selection["families"]["ridge"]["mean_mae"] = 1.0               # ridge is the development-CV choice ...
+    selection["families"]["dummy"]["mean_mae"] = 500.0
+    write(root / "cv-first.json", selection)
+    figure_calls, real = [], evaluate_module.write_result_figures
+    monkeypatch.setattr(evaluate_module, "write_result_figures",
+                        lambda *args, **kwargs: figure_calls.append(kwargs) or real(*args, **kwargs))
+    assert evaluate_main(["--config", prepared, "--run-id", "cv1", "--rehearsal", "--quick",
+                          "--selection", "cv-first.json"]) == 0
+    run = root / "artifacts/runs/cv1"
+    result = json.loads((run / "result.json").read_text())
+    metrics = pd.read_csv(run / "metrics.csv")
+    heldout_leader = metrics.loc[metrics.mae.idxmin(), "model"]
+    assert heldout_leader == "dummy"                              # ... while the median predictor wins on this fold
+    assert "best_model" not in result
+    assert result["cv_selected_model"] == "ridge" and result["lowest_heldout_mae_model"] == "dummy"
+    assert metrics.model.tolist() == ["ridge", "dummy"] and metrics.cv_mean_mae.is_monotonic_increasing
+    assert {"mae", "mae_ci_low", "mae_ci_high"} <= set(metrics.columns)
+    paired = pd.read_csv(run / "paired_differences.csv")
+    assert set(paired.reference) == {"dummy", "ridge"}
+    predictions = pd.read_csv(run / "predictions.csv")
+    assert predictions.model.iloc[0] == "ridge"
+    for group in ("room_type", "price_band"):
+        expected = grouped_errors(add_price_band(predictions[predictions.model == "ridge"]), group)
+        pd.testing.assert_frame_equal(pd.read_csv(run / f"errors_by_{group}.csv"),
+                                      expected.astype({group: str}), check_dtype=False)
+    assert (run / "importance_ridge.csv").exists() and (run / "coefficients_ridge.csv").exists()
+    assert not (run / "importance_dummy.csv").exists()            # the held-out leader is not analysed in depth
+    assert figure_calls and figure_calls[0]["best"] == "ridge"

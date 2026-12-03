@@ -68,10 +68,12 @@ def evaluate_models(directory, config, families, train, heldout, *, profile, rep
                      "feature_set": case.feature_set, "target_transform": case.target_transform,
                      "outlier_policy": case.outlier_policy})
         predictions[family], fitted[family] = predicted, (model, case)
-    metrics = pd.DataFrame(rows).sort_values("mae", kind="stable").reset_index(drop=True)
+    # The pre-registered ranking is development cross-validation MAE; held-out scores never choose the model
+    # analysed in depth. Rows were built in MODEL_ORDER, so the stable sort breaks ties by that order.
+    metrics = pd.DataFrame(rows).sort_values("cv_mean_mae", kind="stable").reset_index(drop=True)
     metrics.to_csv(directory / "metrics.csv", index=False, mode="x")
     order, best = metrics.model.tolist(), metrics.model.iloc[0]
-    long = pd.concat([pd.DataFrame({"model": f, "id": heldout.id.to_numpy(), "actual": y, "predicted": predictions[f],
+    long = pd.concat([pd.DataFrame({"model": f, "id": heldout.id.to_numpy(), "host_id": heldout.host_id.to_numpy(), "actual": y, "predicted": predictions[f],
                                     "neighbourhood_group": heldout.neighbourhood_group.to_numpy(),
                                     "room_type": heldout.room_type.to_numpy()}) for f in order], ignore_index=True)
     long.to_csv(directory / "predictions.csv", index=False, mode="x")
@@ -93,7 +95,7 @@ def evaluate_models(directory, config, families, train, heldout, *, profile, rep
         importance = table if importance is None else importance
         if family in LINEAR_MODELS:
             linear_coefficients(model).to_csv(directory / f"coefficients_{family}.csv", index=False, mode="x")
-    write_result_figures(long, importance, directory)
+    write_result_figures(long, importance, directory, best=best)
     return metrics
 
 
@@ -142,14 +144,16 @@ def main(argv=None):
         outputs = {p.relative_to(directory).as_posix(): sha256(p) for p in sorted(directory.rglob("*")) if p.is_file()}
         write_json(directory / "result.json", {
             "status": "passed", "stage": stage, "heldout": label, "heldout_rows": len(heldout),
-            "training_rows": len(train), "families": metrics.model.tolist(), "best_model": metrics.model.iloc[0],
+            "training_rows": len(train), "families": metrics.model.tolist(), "cv_selected_model": metrics.model.iloc[0],
+            "lowest_heldout_mae_model": metrics.model.loc[metrics.mae.idxmin()],
             "test_set_status": config.test_set_status, "test_features_read": not args.rehearsal,
             "outputs_sha256": outputs})
     except Exception as exc:
         write_json(directory / "failure.json", {"error": f"{type(exc).__name__}: {exc}"})
         print(f"Phase 5 failed: {exc}", file=sys.stderr)
         return 1
-    print(f"{stage} passed on the {label}. Lowest MAE: {metrics.model.iloc[0]} ${metrics.mae.iloc[0]:.2f}")
+    print(f"{stage} passed on the {label}. CV-selected model: {metrics.model.iloc[0]}, "
+          f"held-out MAE ${metrics.mae.iloc[0]:.2f}")
     return 0
 
 

@@ -16,9 +16,13 @@ def _save(fig, directory: Path, name: str) -> str:
     return f"figures/{name}"
 
 
-def write_result_figures(predictions, importance, directory: Path) -> list[str]:
+def write_result_figures(predictions, importance, directory: Path, best: str | None = None) -> list[str]:
+    """`best` is the model analysed in depth (the cross-validation choice); default: first model in `predictions`."""
     models = list(dict.fromkeys(predictions.model))
+    if best is not None:
+        models = [best] + [m for m in models if m != best]
     best = predictions[predictions.model == models[0]]
+    label = f"{models[0]}, CV-selected" if best is not None else models[0]
     paths = []
 
     columns = min(3, len(models))
@@ -44,7 +48,7 @@ def write_result_figures(predictions, importance, directory: Path) -> list[str]:
     ax.boxplot([residual[best.neighbourhood_group == g] for g in groups], showfliers=False)
     ax.set_xticks(range(1, len(groups) + 1), groups)
     ax.axhline(0, color="black", lw=1)
-    ax.set(title=f"Residuals by borough ({models[0]})", ylabel="Actual - predicted ($)")
+    ax.set(title=f"Residuals by borough ({label})", ylabel="Actual - predicted ($)")
     paths.append(_save(fig, directory, "residuals_by_borough.png"))
 
     fig, ax = plt.subplots(figsize=(9, 4))
@@ -58,6 +62,6 @@ def write_result_figures(predictions, importance, directory: Path) -> list[str]:
     fig, ax = plt.subplots(figsize=(7, 4))
     ordered = importance.iloc[::-1]
     ax.barh(ordered.feature, ordered.mean_mae_increase, xerr=ordered["std"])
-    ax.set(xlabel="MAE increase when permuted ($)", title=f"Permutation importance ({models[0]})")
+    ax.set(xlabel="MAE increase when permuted ($)", title=f"Permutation importance ({label})")
     paths.append(_save(fig, directory, "permutation_importance.png"))
     return paths

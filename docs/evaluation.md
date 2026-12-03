@@ -58,11 +58,22 @@ the final evaluation and blocks further runs.
 
 Both modes write to the run directory: `metrics.csv` (MAE, RMSE, median AE, R2, bootstrap MAE
 interval, fit time, cross-validated MAE and the frozen choices), `paired_differences.csv` (bootstrap
-MAE differences against the dummy baseline and the best model), `errors_by_neighbourhood_group.csv`,
-`errors_by_room_type.csv`, `errors_by_price_band.csv` (best model), `importance_<family>.csv` (best
-model and best linear model), `coefficients_<family>.csv` (linear models), `predictions.csv`,
-`models/<family>.joblib`, `figures/*.png` and `result.json` (with SHA-256 hashes of all outputs).
-A failure writes `failure.json` instead of `result.json`.
+MAE differences against the dummy baseline and the CV-selected model), `errors_by_neighbourhood_group.csv`,
+`errors_by_room_type.csv`, `errors_by_price_band.csv` (CV-selected model), `importance_<family>.csv`
+(CV-selected model and the best linear model), `coefficients_<family>.csv` (linear models),
+`predictions.csv`, `models/<family>.joblib`, `figures/*.png` and `result.json` (with SHA-256 hashes of
+all outputs). A failure writes `failure.json` instead of `result.json`.
+
+### Which model is analysed in depth
+
+The held-out partition is never used to choose a model. `metrics.csv` lists every family with its
+held-out scores, sorted by `cv_mean_mae` (the pre-registered ranking: development cross-validation MAE of
+the frozen configuration; ties go to the order in `MODEL_ORDER`). The model analysed in depth (paired
+differences, grouped-error tables, permutation importance, figures) is the first row, the family with the
+lowest `cv_mean_mae`. The linear model analysed is the linear family with the lowest `cv_mean_mae`.
+`result.json` records this as `cv_selected_model`; `lowest_heldout_mae_model` is the family with the lowest
+held-out MAE and is descriptive only. The two can differ, and if they do the report says so rather than
+switching models. The final line the CLI prints names the CV-selected model and its held-out MAE.
 
 ## Interpretation caveats
 
