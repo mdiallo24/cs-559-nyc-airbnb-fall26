@@ -9,6 +9,9 @@ import pytest
 
 from airbnb_ml.config import MODELS
 from airbnb_ml.models.registry import build_model
+from airbnb_ml.prepare import main as prepare_main
+from airbnb_ml.select import main as select_main
+from airbnb_ml.tune import main as tune_main
 from airbnb_ml.preprocessing.splits import development_cv
 import airbnb_ml.training.ablation as ablation_module
 from airbnb_ml.training.ablation import ABLATION_FEATURE_SETS, ablate
@@ -158,3 +161,47 @@ def test_selection_skips_unconverged_and_reports_one_standard_error_set():
 def test_selection_fails_if_a_family_has_no_valid_case():
     with pytest.raises(ValueError, match="lasso"):
         select([rec("lasso", 40, conv=1), rec("lasso", 39, fs="full")])
+
+
+def test_tune_batches_then_select_end_to_end(saved_repository, monkeypatch):
+    root, _, _ = saved_repository
+    monkeypatch.chdir(root)
+    assert prepare_main(["--config", "configs/default.json", "--run-id", "p1"]) == 0
+    prepared = "artifacts/runs/p1/prepared_config.json"
+    quick = ["--config", prepared, "--profile", "quick"]
+    assert tune_main([*quick, "--run-id", "p4a", "--families", "dummy", "ridge"]) == 0
+    assert tune_main([*quick, "--run-id", "p4b", "--families", "decision_tree"]) == 0
+    run = root / "artifacts/runs/p4a"
+    result = json.loads((run / "result.json").read_text())
+    assert result["status"] == "passed" and result["stage"] == "phase4_tuning" and not result["test_features_read"]
+    summary = pd.read_csv(run / "tuning_summary.csv")
+    assert len(summary) == 5 and set(summary.feature_set) == {"location", "geo"}     # dummy 1 + ridge 4
+    geography = pd.read_csv(run / "geography_comparison.csv")
+    assert geography.model.tolist() == ["ridge", "ridge"] and set(geography.target_transform) == {"raw", "log1p"}
+    assert len(pd.read_csv(run / "ablation_summary.csv")) == 6
+
+    merge = ["--config", prepared, "--runs", "p4a", "p4b"]
+    assert select_main([*merge, "--run-id", "p4s", "--rehearsal"]) == 0
+    selection = json.loads((root / "artifacts/runs/p4s/selection.json").read_text())
+    assert set(selection["families"]) == {"dummy", "ridge", "decision_tree"} and selection["freezable"] is False
+    assert all(r["feature_set"] in {"basic", "location", "geo"} for r in selection["families"].values())
+    assert len(pd.read_csv(root / "artifacts/runs/p4s/tuning_summary.csv")) == 9
+
+    for bad in ([*merge, "--run-id", "x1"],                                   # partial + quick without --rehearsal
+                ["--config", prepared, "--runs", "p4a", "p4a", "--run-id", "x2", "--rehearsal"],   # duplicate family
+                [*quick, "--run-id", "p4a", "--families", "dummy"]):          # existing run id
+        with pytest.raises(SystemExit) as stop:
+            (tune_main if "--profile" in bad else select_main)(bad)
+        assert stop.value.code == 2
+
+
+def test_select_rejects_a_tampered_source_run(saved_repository, monkeypatch):
+    root, _, _ = saved_repository
+    monkeypatch.chdir(root)
+    assert prepare_main(["--config", "configs/default.json", "--run-id", "p1"]) == 0
+    prepared = "artifacts/runs/p1/prepared_config.json"
+    assert tune_main(["--config", prepared, "--profile", "quick", "--run-id", "p4", "--families", "dummy"]) == 0
+    record = root / "artifacts/runs/p4/tuning/dummy__raw__location__none.json"
+    record.write_text(record.read_text().replace('"mean_mae"', '"mean_mae" '))
+    with pytest.raises(SystemExit):
+        select_main(["--config", prepared, "--runs", "p4", "--run-id", "s", "--rehearsal"])
