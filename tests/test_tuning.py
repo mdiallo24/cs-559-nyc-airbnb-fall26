@@ -87,10 +87,19 @@ def test_tune_case_is_deterministic_and_picks_the_best_candidate(config, develop
     assert first["case_id"] == case_id(case) == f"{family}__{target}__geo__none"
 
 
-def test_parallel_workers_give_identical_results(config, development):
-    case = replace(config, model="ridge", target_transform="log1p")
-    serial = tune_case(case, development, profile="smoke", n_iter=4, workers=1)
-    parallel = tune_case(case, development, profile="smoke", n_iter=4, workers=2)
+def test_real_convergence_warnings_are_counted(config, development):
+    lasso = build_model(replace(config, model="lasso", target_transform="log1p"), profile="smoke")
+    lasso.set_params(**{PARAM_PREFIX + "max_iter": 1, PARAM_PREFIX + "alpha": 1e-4, PARAM_PREFIX + "tol": 1e-12})
+    assert cv_scores(lasso, development, development_cv(development, 5))["convergence_warnings"] > 0
+    ridge = build_model(replace(config, model="ridge", target_transform="log1p"), profile="smoke")
+    assert cv_scores(ridge, development, development_cv(development, 5))["convergence_warnings"] == 0
+
+
+@pytest.mark.parametrize("family", ["ridge", "random_forest", "xgboost"])
+def test_parallel_workers_give_identical_results(config, development, family):
+    case = replace(config, model=family, target_transform="log1p")
+    serial = tune_case(case, development, profile="smoke", n_iter=3, workers=1)
+    parallel = tune_case(case, development, profile="smoke", n_iter=3, workers=2)
     assert serial["params"] == parallel["params"] and serial["fold_mae"] == parallel["fold_mae"]
 
 
