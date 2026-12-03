@@ -13,6 +13,7 @@ from airbnb_ml.preprocessing.splits import development_cv
 import airbnb_ml.training.ablation as ablation_module
 from airbnb_ml.training.ablation import ABLATION_FEATURE_SETS, ablate
 import airbnb_ml.training.search as search_module
+from airbnb_ml.training.selection import select
 from airbnb_ml.training.search import (
     PARAM_PREFIX, SEARCH_SPACES, case_id, cv_scores, sample_candidates, tune_case,
 )
@@ -132,3 +133,28 @@ def test_ablation_uses_the_supplied_parameters(config, development, monkeypatch)
                         lambda c, params, d, p: seen.append(dict(params)) or real(c, params, d, p))
     ablate(replace(config, model="ridge"), {"alpha": 7.5}, development, profile="smoke")
     assert seen == [{"alpha": 7.5}] * 6
+
+
+def rec(model, mae, std=1.0, conv=0, fs="location", target="log1p"):
+    return {"model": model, "mean_mae": mae, "std_mae": std, "fold_mae": [mae] * 5, "convergence_warnings": conv,
+            "feature_set": fs, "target_transform": target, "outlier_policy": "none", "outlier_quantile": None,
+            "params": {}, "case_id": f"{model}__{target}__{fs}__none", "candidates": [{"x": 1}]}
+
+
+def test_selection_picks_lowest_listing_time_mae_per_family_and_ranks():
+    out = select([rec("ridge", 60), rec("ridge", 58, fs="geo"), rec("ridge", 50, fs="full"),
+                  rec("ridge", 51, fs="location_reviews"), rec("xgboost", 55), rec("dummy", 80, target="raw")])
+    assert out["families"]["ridge"]["feature_set"] == "geo"       # review/availability sets are never selectable
+    assert [r["model"] for r in out["ranking"]] == ["xgboost", "ridge", "dummy"]
+    assert "candidates" not in out["families"]["ridge"] and out["team_approved"] is False
+
+
+def test_selection_skips_unconverged_and_reports_one_standard_error_set():
+    out = select([rec("lasso", 40, conv=3), rec("lasso", 61), rec("xgboost", 55, std=10), rec("ridge", 58)])
+    assert out["families"]["lasso"]["mean_mae"] == 61
+    assert out["within_one_se_of_best"] == ["xgboost", "ridge"]       # 55 + 10/sqrt(5) = 59.47
+
+
+def test_selection_fails_if_a_family_has_no_valid_case():
+    with pytest.raises(ValueError, match="lasso"):
+        select([rec("lasso", 40, conv=1), rec("lasso", 39, fs="full")])
