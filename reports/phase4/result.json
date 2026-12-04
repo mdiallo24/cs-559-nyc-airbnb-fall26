@@ -1,0 +1,47 @@
+{
+  "data_sha256": "e420db40ff10fcb40efc1b5b1648ee0b18a48f4e4537155cecc59fe95d18783a",
+  "families": [
+    "dummy",
+    "ols",
+    "ridge",
+    "lasso",
+    "polynomial_ridge",
+    "decision_tree",
+    "random_forest",
+    "gradient_boosting",
+    "xgboost"
+  ],
+  "freezable": true,
+  "outputs_sha256": {
+    "ablation_summary.csv": "f3bb235b2610e78a30be790468763f7336f4fb73290e4d646cdf8a308b42db40",
+    "config.json": "203ece57072a99d870040ea2adba6cca0cced2e97d8d962ed6b0d26a4fd3733d",
+    "geography_comparison.csv": "d1d6fd17a67995d853f2e26119ecac85cba9b34b5011088f7ad81e037c9314d3",
+    "manifest.json": "e82c1cc78453ef0bb27c249095d6ff9e321ef32d048325055727ed74182071f9",
+    "selection.json": "a0bbd342178714a116cede0d4aa71a8682f4c294b8f7d3ad3f445a2e05bcf3e5",
+    "source.json": "af30f799c2d5a970a277ab8c4ed52aad497b2c82eb5609040fc7909e12d80efc",
+    "tuning_summary.csv": "0f4b3fbd37cf9c777305a252937c10d3f51fd14dba5664e5a295ad913075f7bb"
+  },
+  "selected_ranking": [
+    "xgboost",
+    "random_forest",
+    "gradient_boosting",
+    "decision_tree",
+    "polynomial_ridge",
+    "ridge",
+    "lasso",
+    "ols",
+    "dummy"
+  ],
+  "source_runs": [
+    "phase4-linear",
+    "phase4-trees",
+    "phase4-boosting-2"
+  ],
+  "split_manifest_sha256": "921a41062e4f19c887db556074e5a32354addf3aee2e15ac8e8d14ca24026fb9",
+  "stage": "phase4_selection",
+  "status": "passed",
+  "test_features_read": false,
+  "test_metrics_read": false,
+  "test_set_status": "previously_evaluated",
+  "test_targets_read": false
+}
