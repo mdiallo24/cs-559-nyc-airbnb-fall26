@@ -63,12 +63,23 @@ def shap_by_raw_feature(model, development, feature_set, *, sample_rows, seed, w
     booster = pipeline.named_steps["model"].get_booster()
     booster.set_param({"nthread": workers})
     contribs = booster.predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]
-    raw = {}
-    for column in get_feature_set(feature_set).columns:
-        mask = np.array([n.split("__", 1)[1] == column or n.split("__", 1)[1].startswith(column + "_")
-                         or n.split("__", 1)[1] == f"missingindicator_{column}" for n in names])
-        raw[column] = contribs[:, mask].sum(axis=1)
+    columns = get_feature_set(feature_set).columns
+    owners = np.array([owning_feature(n, columns) for n in names])
+    raw = {column: contribs[:, owners == column].sum(axis=1) for column in columns}
     return pd.DataFrame(raw, index=sample.index), sample
+
+
+def owning_feature(name, columns):
+    """Raw feature an encoded column belongs to.
+
+    The longest matching name wins, so neighbourhood_group_Bronx belongs to
+    neighbourhood_group only and is not also counted under neighbourhood.
+    """
+    tail = name.split("__", 1)[1]
+    hits = [c for c in columns if tail == c or tail.startswith(c + "_") or tail == f"missingindicator_{c}"]
+    if not hits:
+        raise ValueError(f"Encoded column {name!r} matches no raw feature")
+    return max(hits, key=len)
 
 
 def plot_price_band(frame, path):
