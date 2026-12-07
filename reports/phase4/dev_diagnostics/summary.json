@@ -1,0 +1,8 @@
+{
+  "case_id": "xgboost__log1p__location__none",
+  "oof_mae": 58.75054287637945,
+  "cv_mean_mae": 58.79465818606356,
+  "rows": 39107,
+  "shap_rows": 3000,
+  "test_partition_read": false
+}

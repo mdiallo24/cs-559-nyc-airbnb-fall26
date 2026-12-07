@@ -1,0 +1,15 @@
+room_type,borough,mean,size,approx_pct_effect
+Entire home/apt,Bronx,0.33638364,22,39.9876
+Entire home/apt,Brooklyn,0.36646855,556,44.2631
+Entire home/apt,Manhattan,0.3478368,797,41.60011
+Entire home/apt,Queens,0.3533651,131,42.38509
+Entire home/apt,Staten Island,0.3535391,15,42.409874
+Private room,Bronx,-0.39021283,46,-32.308723
+Private room,Brooklyn,-0.39352158,643,-32.532322
+Private room,Manhattan,-0.37383264,481,-31.190794
+Private room,Queens,-0.37852082,229,-31.51263
+Private room,Staten Island,-0.38091666,14,-31.67652
+Shared room,Bronx,-0.59053105,1,-44.596703
+Shared room,Brooklyn,-0.7233245,27,-51.486324
+Shared room,Manhattan,-0.6479247,32,-47.68697
+Shared room,Queens,-0.7060805,6,-50.6425

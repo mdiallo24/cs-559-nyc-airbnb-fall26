@@ -1,0 +1,8 @@
+,mean_abs_shap
+room_type,0.37595963
+longitude,0.13173269
+neighbourhood,0.084802985
+latitude,0.078436114
+neighbourhood_group,0.070910074
+minimum_nights,0.056468606
+calculated_host_listings_count,0.031894095
