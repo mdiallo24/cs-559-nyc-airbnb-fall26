@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "title": "New York City Airbnb Open Data",
+  "publisher": "D. Gomonov",
+  "source_url": "https://www.kaggle.com/datasets/dgomonov/new-york-city-airbnb-open-data",
+  "snapshot_year": 2019,
+  "local_filename": "nyc-airbnb.csv",
+  "original_download_filename": null,
+  "downloaded_at": null,
+  "acquisition_note": "The original download filename and date were not recorded with the existing local copy. Filesystem timestamps are not evidence of a download date. Source attribution follows the submitted proposal."
+}

@@ -104,9 +104,15 @@ variables are placeholders; application code must explicitly load and use them.
 Dependencies and package configuration live in `pyproject.toml`.
 `requirements.txt` installs the local package, development tools, and notebooks.
 The editable installation makes `airbnb_ml` importable from scripts and notebooks.
+To use the exact dependency constraints verified in Phase 0 (Python 3.11.5,
+macOS arm64), install with:
+
+```bash
+python -m pip install -r requirements.txt -c requirements-lock.txt
+```
 
 Dataset contents, generated artifacts, and generated figures are ignored by Git.
-Empty directories are tracked with `.gitkeep` files. Keep credentials in `.env`.
+New run outputs go under `artifacts/runs/`. Keep credentials in `.env`.
 
 ## Development
 
@@ -115,8 +121,24 @@ python -m pytest
 jupyter lab
 ```
 
-No tests or modeling workflows have been implemented yet. Until tests are added,
-pytest reports that no tests were collected.
+Phase 0 configuration, provenance, and preflight checks are implemented. Run
+the preflight from the repository root:
+
+```bash
+python -m airbnb_ml.preflight --config configs/default.json
+```
+
+It records a fresh run with the validated configuration, source and input
+hashes, legacy inventory, package versions, and synthetic CPU checks. Existing
+run IDs are never overwritten. Airbnb modeling workflows remain for later phases.
+
+The [experiment protocol](docs/experiment-protocol.md) documents the audit,
+configuration contract, and evaluation limitation: the existing test partition
+was previously evaluated. Keep its seed **42** and membership; use development
+data for new decisions and describe eventual test results accordingly.
+See [Phase 0 evidence](reports/phase0/README.md) for the verified environment
+and audit summary. Legacy outputs remain preserved and excluded from new model
+selection until their source can be recovered and reproduced.
 
 ## AI-assistance declaration
 

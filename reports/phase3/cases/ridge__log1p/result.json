@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "ridge__log1p",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.013606791995698586,
+  "mae_dollars": 59.94782458208587,
+  "model": "ridge",
+  "predict_seconds": 0.0038051659939810634,
+  "profile": "smoke",
+  "r2": 0.15790338800790749,
+  "repeat_fit_predict_seconds": 0.017510000005131587,
+  "rmse_dollars": 148.09586527530453,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "log1p",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

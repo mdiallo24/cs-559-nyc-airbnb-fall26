@@ -1,0 +1,72 @@
+{
+  "airbnb_models_trained": false,
+  "copied_evidence_sha256": {
+    "feature_sets.json": "3380ff79eae5a46c907b0a097a58924fb2c73aec4d3f11f473f9b667cc5eabd1",
+    "figures/borough_room_type.png": "37294d913911d9908005de8c9a74379fba309bbccf226bd38a2aec4573029f79",
+    "figures/location_map.png": "10c4259cd6face4e1d1909b1d97f5e53cf69d29139d664128af46e65d005e39c",
+    "figures/missingness.png": "b69dc9860d190967970c86f1d54152e15708c97e40569274c839f8c397c4f2be",
+    "figures/price_distributions.png": "f40d0678338412708602216a96d3e68975d40edc1435e0f9ec2f17e288e14209",
+    "preprocessing_checks.csv": "242cc239f1f51914a9c92efa633159c56c125f0f3c91e4eaaaff311ba61311b3",
+    "preprocessing_summary.json": "569cf75bcdde3779256262ae3dde236d5922182af5adfb28f2453ba2cfeb1c1c",
+    "result.json": "21455c19d97a396c5da899199c2a61854f18f21610d5fb47f65053f2ca00f497",
+    "tables/development_summary.json": "df54186df3d436a9bc4a0adc593b0aba6308cd00b0339a6945f446b3df77e906",
+    "tables/missingness.csv": "233c4d503968e969a99de80c0e530be06fb8f8e2ca7cd88d30144c5242c45c19",
+    "tables/neighbourhood_group.csv": "6db16fa807cc21eb161392e6d82e9851ab9720540cbfc884dc2e0882dfde2d63",
+    "tables/numeric_summary.csv": "2dd2fbe5ccae685a905f1e81d9c31561e33f0e04539bca202eb9868bbcba39d1",
+    "tables/room_type.csv": "c1167ad3f3cd40350c852c39467a27b8e2670d00b46a4309ba63648876cc781a"
+  },
+  "development_rows": 39107,
+  "figures": {
+    "borough_room_type.png": {
+      "pixels": [
+        2080,
+        720
+      ],
+      "visually_reviewed": true
+    },
+    "location_map.png": {
+      "pixels": [
+        1280,
+        960
+      ],
+      "visually_reviewed": true
+    },
+    "missingness.png": {
+      "pixels": [
+        1440,
+        640
+      ],
+      "visually_reviewed": true
+    },
+    "price_distributions.png": {
+      "pixels": [
+        2400,
+        640
+      ],
+      "visually_reviewed": true
+    }
+  },
+  "fold_preprocessing_checks": 50,
+  "heldout_access_guard_test_passed": true,
+  "legacy_files_preserved_and_rehashed": 1204,
+  "phase1_run": "artifacts/runs/phase1-20261122",
+  "phase1_snapshot_hashes_verified": true,
+  "prepared_config": "artifacts/runs/phase1-20261122/prepared_config.json",
+  "run_directory": "artifacts/runs/phase2-20261122",
+  "run_source_manifest_sha256": "0bcc6acc3e08476fc6deaa78b1c6376f1c5da1363069528a9c5cb6dc7cdfcce2",
+  "source_git_commit": "fdf9517ccaa384e0d69e7c8486fe1b01b369ea96",
+  "source_includes_uncommitted_changes": true,
+  "test_features_read": false,
+  "test_metrics_read": false,
+  "test_set_status": "previously_evaluated",
+  "test_targets_read": false,
+  "unit_tests": {
+    "command": "python -m pytest -q",
+    "errors": 0,
+    "failed": 0,
+    "junit_report_sha256": "9b2050db7fa19bad6f11b3c6fd9cd0a6456aadb07e98b6bfeddd67a25787232e",
+    "passed": 67
+  },
+  "verified_at_utc": "2026-11-22T20:24:42.069906+00:00",
+  "working_source_sha256": "c7696a6ad056030770fb5d400a0ad74235df4fdc903604cf92c59605b7d26923"
+}

@@ -1,0 +1,17 @@
+{
+  "dense_input": false,
+  "estimator_class": "sklearn.linear_model._coordinate_descent.Lasso",
+  "estimator_parameters": {
+    "alpha": 1.0,
+    "copy_X": true,
+    "fit_intercept": true,
+    "max_iter": 20000,
+    "positive": false,
+    "precompute": false,
+    "random_state": 42,
+    "selection": "cyclic",
+    "tol": 0.0001,
+    "warm_start": false
+  },
+  "profile": "smoke"
+}

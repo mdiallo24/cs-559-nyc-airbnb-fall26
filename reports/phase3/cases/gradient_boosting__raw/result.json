@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "gradient_boosting__raw",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.04200904199387878,
+  "mae_dollars": 72.39286320189399,
+  "model": "gradient_boosting",
+  "predict_seconds": 0.004414249997353181,
+  "profile": "smoke",
+  "r2": 0.1126578667615048,
+  "repeat_fit_predict_seconds": 0.048659709020284936,
+  "rmse_dollars": 152.02237923079738,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "raw",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

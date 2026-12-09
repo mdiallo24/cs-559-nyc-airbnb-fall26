@@ -1,0 +1,168 @@
+{
+  "detailed_eda_performed": false,
+  "duplicate_listing_ids": 0,
+  "eligible_missing_values": {
+    "availability_365": 0,
+    "calculated_host_listings_count": 0,
+    "host_id": 0,
+    "host_name": 21,
+    "id": 0,
+    "last_review": 10051,
+    "latitude": 0,
+    "longitude": 0,
+    "minimum_nights": 0,
+    "name": 16,
+    "neighbourhood": 0,
+    "neighbourhood_group": 0,
+    "number_of_reviews": 0,
+    "price": 0,
+    "reviews_per_month": 10051,
+    "room_type": 0
+  },
+  "eligible_rows": 48884,
+  "exact_duplicate_rows": 0,
+  "excluded_rows": 11,
+  "exclusion_counts": {
+    "nonpositive_price": 11
+  },
+  "policy": {
+    "coordinate_sanity_bounds": {
+      "latitude": [
+        40,
+        42
+      ],
+      "longitude": [
+        -75,
+        -73
+      ]
+    },
+    "duplicate_ids": "fail; do not deduplicate silently",
+    "eligible_target": "finite numeric price > 0",
+    "missing_predictors": "preserve for fold-local Phase 2 preprocessing",
+    "positive_outliers": "retain; no price cap or learned threshold",
+    "row_order": "ascending listing id (stable sort)"
+  },
+  "proposal_checks": {
+    "missing_last_review": {
+      "expected": 10052,
+      "matches": true,
+      "observed": 10052
+    },
+    "missing_reviews_per_month": {
+      "expected": 10052,
+      "matches": true,
+      "observed": 10052
+    },
+    "prices_above_1000": {
+      "expected": 239,
+      "matches": true,
+      "observed": 239
+    },
+    "raw_columns": {
+      "expected": 16,
+      "matches": true,
+      "observed": 16
+    },
+    "raw_rows": {
+      "expected": 48895,
+      "matches": true,
+      "observed": 48895
+    },
+    "zero_prices": {
+      "expected": 11,
+      "matches": true,
+      "observed": 11
+    }
+  },
+  "proposal_discrepancies": [],
+  "raw_rows": 48895,
+  "review_missingness": {
+    "missing_activity_with_recorded_reviews": 0,
+    "missing_activity_with_zero_reviews": 10052,
+    "missing_date_with_zero_reviews": 10052
+  },
+  "schema": {
+    "availability_365": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "calculated_host_listings_count": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "host_id": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "host_name": {
+      "missing": 21,
+      "parsed_dtype": "str",
+      "raw_dtype": "str"
+    },
+    "id": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "last_review": {
+      "missing": 10052,
+      "parsed_dtype": "str",
+      "raw_dtype": "str"
+    },
+    "latitude": {
+      "missing": 0,
+      "parsed_dtype": "float64",
+      "raw_dtype": "float64"
+    },
+    "longitude": {
+      "missing": 0,
+      "parsed_dtype": "float64",
+      "raw_dtype": "float64"
+    },
+    "minimum_nights": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "name": {
+      "missing": 16,
+      "parsed_dtype": "str",
+      "raw_dtype": "str"
+    },
+    "neighbourhood": {
+      "missing": 0,
+      "parsed_dtype": "str",
+      "raw_dtype": "str"
+    },
+    "neighbourhood_group": {
+      "missing": 0,
+      "parsed_dtype": "str",
+      "raw_dtype": "str"
+    },
+    "number_of_reviews": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "price": {
+      "missing": 0,
+      "parsed_dtype": "int64",
+      "raw_dtype": "int64"
+    },
+    "reviews_per_month": {
+      "missing": 10052,
+      "parsed_dtype": "float64",
+      "raw_dtype": "float64"
+    },
+    "room_type": {
+      "missing": 0,
+      "parsed_dtype": "str",
+      "raw_dtype": "str"
+    }
+  },
+  "schema_version": 1,
+  "test_metrics_read": false
+}

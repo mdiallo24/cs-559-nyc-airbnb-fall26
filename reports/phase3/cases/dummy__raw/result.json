@@ -1,0 +1,21 @@
+{
+  "cap_threshold_dollars": null,
+  "case_id": "dummy__raw",
+  "convergence_warnings": 0,
+  "features": 155,
+  "fit_seconds": 0.021873666992178187,
+  "mae_dollars": 80.759765625,
+  "model": "dummy",
+  "predict_seconds": 0.003877292008837685,
+  "profile": "smoke",
+  "r2": -0.06539977152532539,
+  "repeat_fit_predict_seconds": 0.01435337497969158,
+  "rmse_dollars": 166.57824151693703,
+  "save_reload_verified": true,
+  "seeded_repeat_verified": true,
+  "status": "passed",
+  "target_transform": "raw",
+  "training_rows": 2048,
+  "validation_rows": 512,
+  "warnings": 0
+}

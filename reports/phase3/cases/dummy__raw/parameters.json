@@ -1,0 +1,10 @@
+{
+  "dense_input": false,
+  "estimator_class": "sklearn.dummy.DummyRegressor",
+  "estimator_parameters": {
+    "constant": null,
+    "quantile": null,
+    "strategy": "median"
+  },
+  "profile": "smoke"
+}

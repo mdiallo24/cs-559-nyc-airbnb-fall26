@@ -1,0 +1,25 @@
+{
+  "duplicate_run_rejected_without_changes": true,
+  "legacy_files_preserved_and_rehashed": 1204,
+  "legacy_metrics_used_for_selection": false,
+  "locked_dependency_versions_verified": 113,
+  "run_directory": "artifacts/runs/phase0-20261122",
+  "run_files_sha256": {
+    "config.json": "64e19e191e26e7b87fdb732b5278b6805621e7e1bec4206aad73764900c8c5c3",
+    "environment.json": "1d6fce5ebde5ebf23916b3ef01cd2b000b710c08c0eae2d1dff71191d67b0d24",
+    "legacy_audit.json": "4c4a06e270e805fb99b4a45aeba132087e6dace2cb0d0268061afabd6c72a1d9",
+    "legacy_inventory.json": "fc2f2143d28c1d499aba29645e94637725466d0470e6f7b0b8dfd69c80f9ea2c",
+    "manifest.json": "3c0b8c64877d023f8fbcb7c938a0eb8b0d54c2081ebb1b4f8a29b6b44b100c24",
+    "result.json": "383fc827c0491a492ae52bec8fda7c13baba682fb146ccf739272e5e680f659d",
+    "source.json": "d2d6a547399c470eb008365c923905671778734e8e3862dd46a00ba13fd71369"
+  },
+  "source_git_commit": "e2e5ff7d5fd4fd50dbb9486996359c80c37f7294",
+  "source_includes_uncommitted_changes": true,
+  "unit_tests": {
+    "command": "python -m pytest -q",
+    "failed": 0,
+    "passed": 23
+  },
+  "verified_at_utc": "2026-11-22T19:33:20.047018+00:00",
+  "working_source_sha256": "b60f10f79a2c0b7672c517caef49ac7e53f5e8ad550e91e9bb44b65c05661f7e"
+}

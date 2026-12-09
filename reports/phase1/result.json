@@ -1,0 +1,42 @@
+{
+  "detailed_eda_performed": false,
+  "development_rows": 39107,
+  "eligible_rows": 48884,
+  "excluded_rows": 11,
+  "existing_inputs_unchanged": true,
+  "mode": "verified_existing_splits",
+  "models_trained": false,
+  "outputs_sha256": {
+    "audit.json": "c33b2aaf4fac2cd5b430e1a6c13f0d882c5fa0338127e5bccf52b2c8cdd8c9b7",
+    "config.json": "64e19e191e26e7b87fdb732b5278b6805621e7e1bec4206aad73764900c8c5c3",
+    "data/processed/excluded_prices.csv": "26eaf17de30928f4374e698a32d3d41d2f3c02fa0299b03205974f40918ac152",
+    "data/processed/listings.csv": "028c13b5b3b65635fef5a52f7708dc8330db8c7e98b6d5c7720a5552e60c71d7",
+    "data/splits/development.csv": "ad385cc41fea1c790808ebe520758a63c559d31859f81e8866e3937faac4bd5c",
+    "data/splits/manifest.json": "e37fee20b4664c9b05a26374220e1f00118094593696fa7e963f13b3bdf85e0f",
+    "data/splits/membership.csv": "80e2abf97726822f162b499e8ecfea39a43818f449cbafc55913183c2d4ed48c",
+    "data/splits/test.csv": "070debf827361a4f3e737f9ae85c397b57fc0c95cdaf9c54ca713c46d98319a9",
+    "environment.json": "b5b1fe2434cd4624f61bb1e6d51ef44d50e4df9054c1193765a84d5b6dd26562",
+    "manifest.json": "464e93d9489e0e4964145130fc20bfddc7f6fc443bc69a4bc2f18f705f3827ac",
+    "prepared_config.json": "bf719f713f9640010e0f31d5c4bd6ebe2111af65d77033e9f50689e20edc93dc",
+    "snapshot_validation.json": "bd4bc83c725da71d22be3a1abb7b2e29f9277c96e52fe4e7fef221a9da521b7b",
+    "source.json": "3a674757b9e94a4224674e28cf0a335c13d57176808428976e846bdf1a2d5d6c",
+    "source_metadata.json": "e18d09226e739ad1605927a31e56e26e0d59338e4b1e4ea808b6078f7cc97b72",
+    "split_audit.json": "5544c8f8dc7b4493264d508457ca3966c3e715f72633f8f63f2d9bc538a45465"
+  },
+  "proposal_counts_match": true,
+  "raw_feature_snapshots_verified": true,
+  "seeded_membership_verified": true,
+  "source_inputs_sha256": {
+    "configs/dataset-source.json": "e12e45d577ef94689434ca4aed8c4fae20926b84e2efe57b86159efaa6298704",
+    "data/raw/nyc-airbnb.csv": "e420db40ff10fcb40efc1b5b1648ee0b18a48f4e4537155cecc59fe95d18783a",
+    "data/splits/development.csv": "ac68c35de6797f111cc3b110d6111234c158f838aa8dea9d35bbf0c2e5431746",
+    "data/splits/manifest.json": "1e586014e2b1944596a781b0ccc11eaddda597fd118841eab9d6b4487ced123d",
+    "data/splits/membership.csv": "80e2abf97726822f162b499e8ecfea39a43818f449cbafc55913183c2d4ed48c",
+    "data/splits/test.csv": "f90d09db32a665a5c909535253610348bd43dc4965f4f081972f5021243a0cc9"
+  },
+  "stage": "phase1_data_audit",
+  "status": "passed",
+  "test_metrics_read": false,
+  "test_rows": 9777,
+  "test_set_status": "previously_evaluated"
+}
