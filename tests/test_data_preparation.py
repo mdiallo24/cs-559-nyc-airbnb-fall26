@@ -71,7 +71,8 @@ def saved_repository(tmp_path, raw_frame):
     }
     for name, frame in (("development", development), ("test", test), ("membership", membership)):
         path = root / "data/splits" / f"{name}.csv"
-        frame.to_csv(path, index=False)
+        # Fixed line endings: the frozen membership digest is defined on LF text.
+        frame.to_csv(path, index=False, lineterminator=chr(10))
         manifest[f"{name}_sha256"] = sha256(path)
     (root / "data/splits/manifest.json").write_text(json.dumps(manifest))
     reference = {key: manifest[key] for key in (

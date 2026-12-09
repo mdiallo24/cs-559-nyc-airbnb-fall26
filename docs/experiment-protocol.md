@@ -70,7 +70,7 @@ variables and `.env` do not silently override recorded settings.
 | `data_path` | `data/raw/nyc-airbnb.csv` |
 | `split_manifest_path` | `data/splits/manifest.json` |
 | `output_dir` | `artifacts/runs`; new runs must stay under this directory |
-| `feature_set` | `location`; alternatives: `basic`, `location_reviews`, `location_availability`, `full` |
+| `feature_set` | `location`; alternatives: `basic`, `location_reviews`, `location_availability`, `full`, `geo` |
 | `target_transform` | `raw`; alternative: `log1p`, with `expm1` dollar predictions |
 | `outlier_policy` | `none`; alternative: `train_quantile_cap` with `outlier_quantile=0.99` |
 | `model` | `ridge`; one of the nine families named in the roadmap |

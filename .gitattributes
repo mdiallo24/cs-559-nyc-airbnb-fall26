@@ -1,0 +1,3 @@
+src/airbnb_ml/features/resources/*.csv -text
+reports/**/*.json -text
+configs/frozen-selection.json -text

@@ -11,6 +11,7 @@ LINEAR_MODELS = frozenset({"ols", "ridge", "lasso", "polynomial_ridge"})
 class FeatureSet:
     numeric: tuple[str, ...]
     categorical: tuple[str, ...]
+    geographic: bool = False
 
     @property
     def columns(self) -> tuple[str, ...]:
@@ -18,7 +19,7 @@ class FeatureSet:
 
 
 def get_feature_set(name: str) -> FeatureSet:
-    if name not in {"basic", "location", "location_reviews", "location_availability", "full"}:
+    if name not in {"basic", "location", "location_reviews", "location_availability", "full", "geo"}:
         raise ValueError(f"Unknown feature set: {name}")
     numeric = ("minimum_nights", "calculated_host_listings_count")
     categorical = ("neighbourhood_group", "room_type")
@@ -29,4 +30,4 @@ def get_feature_set(name: str) -> FeatureSet:
         numeric += ("number_of_reviews", "reviews_per_month")
     if name in {"location_availability", "full"}:
         numeric += ("availability_365",)
-    return FeatureSet(numeric, categorical)
+    return FeatureSet(numeric, categorical, geographic=name == "geo")

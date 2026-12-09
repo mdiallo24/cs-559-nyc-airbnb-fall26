@@ -61,7 +61,10 @@ def test_reject_unknown_and_duplicate_json_keys(repository):
 
 def test_reject_symlink_escape(repository, tmp_path):
     root, _, config = repository
-    (root / "outside").symlink_to(tmp_path, target_is_directory=True)
+    try:
+        (root / "outside").symlink_to(tmp_path, target_is_directory=True)
+    except OSError:
+        pytest.skip("Creating symlinks needs elevated privileges on this platform")
     with pytest.raises(ValueError, match="escapes"):
         replace(config, data_path="outside/data.csv").validate(root)
 

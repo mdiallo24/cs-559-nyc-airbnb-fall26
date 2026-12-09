@@ -137,7 +137,7 @@ def main(argv=None):
         write_json(directory / "failure.json", {"error": f"{type(exc).__name__}: {exc}"})
         print(f"Phase 2 failed: {exc}", file=sys.stderr)
         return 1
-    print(f"Phase 2 passed: {len(development)} development rows, four figures, 50 fold-local preprocessing checks.")
+    print(f"Phase 2 passed: {len(development)} development rows, four figures, {sum(item['folds_verified'] for item in checks)} fold-local preprocessing checks.")
     return 0
 
 
