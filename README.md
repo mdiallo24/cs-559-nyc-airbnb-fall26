@@ -20,8 +20,35 @@ reproducibility, prevention of data leakage, and error analysis across boroughs
 and room types.
 
 The goal is to estimate nightly listed prices for comparable properties and
-explore how these estimates could inform pricing decisions. This is a proposed
-study; no model rankings or accuracy improvements have been established.
+explore how these estimates could inform pricing decisions.
+
+## Results
+
+All nine model families were tuned with 5-fold cross-validation on the
+development set. The team then froze one configuration per family
+([`configs/frozen-selection.json`](configs/frozen-selection.json)) before the
+held-out test set (20%, seed 42) was evaluated exactly once.
+
+| Model | Test MAE ($) | 95% CI | RMSE ($) | R² |
+| --- | ---: | ---: | ---: | ---: |
+| XGBoost | 56.90 | 53.69 to 60.41 | 177.28 | 0.215 |
+| Random forest | 57.57 | 54.28 to 61.32 | 184.14 | 0.153 |
+| Gradient boosting | 58.34 | 55.01 to 62.10 | 184.65 | 0.148 |
+| Decision tree | 59.88 | 56.55 to 63.69 | 186.86 | 0.128 |
+| Polynomial Ridge | 60.57 | 57.07 to 64.59 | 188.80 | 0.110 |
+| Ridge | 60.76 | 57.26 to 64.75 | 188.78 | 0.110 |
+| Lasso | 60.87 | 57.37 to 64.86 | 188.89 | 0.109 |
+| OLS | 60.77 | 57.26 to 64.76 | 188.60 | 0.112 |
+| Median baseline | 82.73 | 78.69 to 87.25 | 205.10 | -0.051 |
+
+XGBoost had the lowest held-out MAE, 31% below the median-price
+baseline. Every model beat the baseline and the tree ensembles had lower error
+than the linear models, though the gaps among the top three are small. Intervals
+are host-clustered bootstrap intervals (2,000 replicates); paired differences
+are in [`reports/phase5/paired_differences.csv`](reports/phase5/paired_differences.csv).
+Errors by borough, room type and price band, and the figures, are in
+[`reports/phase5/`](reports/phase5/). The test partition had been evaluated
+by earlier legacy code; see the [experiment protocol](docs/experiment-protocol.md).
 
 ## Dataset
 
@@ -130,7 +157,8 @@ python -m airbnb_ml.preflight --config configs/default.json
 
 It records a fresh run with the validated configuration, source and input
 hashes, legacy inventory, package versions, and synthetic CPU checks. Existing
-run IDs are never overwritten. Airbnb modeling workflows remain for later phases.
+run IDs are never overwritten. Tuning and evaluation are documented in
+[docs/tuning.md](docs/tuning.md) and [docs/evaluation.md](docs/evaluation.md).
 
 The [experiment protocol](docs/experiment-protocol.md) documents the audit,
 configuration contract, and evaluation limitation: the existing test partition
